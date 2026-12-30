@@ -57,7 +57,7 @@ print(np.max(np.abs(dyn), axis=1))
 ```
 
 These results were measured on Windows 11 with Python 3.12.12, NumPy
-1.26.4, DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `9218840`), using new
+1.26.4, DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `bdf4d2a`), using new
 EDGRN2/EDCMP2 and QSEIS2025 libraries.
 
 | Distance (km) | Static normal (Pa) | Static shear (Pa) | Static ΔCFS (Pa) | Dynamic absolute peak (Pa) |
@@ -118,7 +118,7 @@ backend as a control. Use pygrnwang 3.1.1 or later for an installation.
 |---|---:|---:|
 | Maximum absolute ΔCFS difference between DynCFS 3.0.2 and the updated synthesis code, with pygrnwang 3.0.2 | 13,926.66 Pa | 1,786.05 Pa |
 | Relative L2 difference for that change | 0.0391% | 0.0283% |
-| Maximum absolute ΔCFS difference from updating pygrnwang 3.0.2 to revision `9218840`, with DynCFS 3.1.1 | 1.199 Pa | 0.723 Pa |
+| Maximum absolute ΔCFS difference from updating pygrnwang 3.0.2 to revision `bdf4d2a`, with DynCFS 3.1.1 | 1.199 Pa | 0.723 Pa |
 | Largest change in a single NED stress component for the pygrnwang update | 2.218 Pa | 3.020 Pa |
 
 Relative L2 divides the norm of the differences across the whole grid

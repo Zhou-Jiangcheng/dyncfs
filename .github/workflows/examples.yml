@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Zhou-Jiangcheng/pygrnwang
-          ref: 92188405ac7696623bd1eb0d46e0a18d58950c3d
+          ref: bdf4d2a568b4a5e8ec09b5a11b58b9281363aa2f
           path: backend
           persist-credentials: false
       - uses: conda-incubator/setup-miniconda@v4

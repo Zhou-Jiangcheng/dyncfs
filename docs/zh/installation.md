@@ -35,7 +35,7 @@ python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-[参考计算](validation.md)使用 pygrnwang 的 `9218840` 提交。即使两个源码目录显示相同的包版本，也可以用上面的 `git -C` 命令核对具体提交。
+[参考计算](validation.md)使用 pygrnwang 的 `bdf4d2a` 提交。即使两个源码目录显示相同的包版本，也可以用上面的 `git -C` 命令核对具体提交。
 
 Linux 和 macOS 上批量建库时，建议按以上步骤用 `-e` 安装 pygrnwang。批量计算程序在当前环境的 `bin` 目录中查找 `.bin` 可执行文件，普通 wheel 可能只将文件放在包内。
 

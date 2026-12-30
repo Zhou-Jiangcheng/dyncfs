@@ -35,7 +35,7 @@ python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-The [reference calculation](validation.md) used pygrnwang commit `9218840`. The Git command above identifies the revision even when two checkouts report the same package version.
+The [reference calculation](validation.md) used pygrnwang commit `bdf4d2a`. The Git command above identifies the revision even when two checkouts report the same package version.
 
 For bulk creation on Linux and macOS, use this editable installation of pygrnwang. The bulk runners look for `.bin` executables in the environment's `bin` directory. A standard backend wheel can leave those executables inside the package.
 
