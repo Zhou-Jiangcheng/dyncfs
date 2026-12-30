@@ -1,4 +1,4 @@
-# 有限断层引起的库仑应力变化
+# 静态和动态库仑应力变化
 
 ```{raw} html
 <p class="hero-kicker">DynCFS · 计算地震学</p>

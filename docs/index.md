@@ -1,4 +1,4 @@
-# Coulomb stress from a finite rupture
+# Static and Dynamic Coulomb Stress Changes
 
 ```{raw} html
 <p class="hero-kicker">DynCFS · computational seismology</p>
