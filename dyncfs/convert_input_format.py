@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from pygrnwang.focal_mechanism import tensor2full_tensor_matrix
-from pygrnwang.geo import d2km, convert_sub_faults_geo2ned
+from pygrnwang.geo import d2km
 
 from .configuration import CfsConfig
 from .utils import read_source_array, reshape_sub_faults
@@ -57,33 +57,56 @@ def convert_usgs_basic2source_csvs(
     if not inds_list:
         raise ValueError('Can not find "#Fault_segment" in basic_inversion.param file')
 
+    planes = []
     for j in range(n_planes):
         data = []
         for i in range(inds_list[j][0], inds_list[j][1]):
             data.append(get_number_in_line(lines[i]))
         data = np.array(data)
         # Lat. Lon. depth slip(cm) rake strike dip t_rup t_ris t_fal mo(dyne*cm)
-        write_source_plane_csv(
-            path_csv=os.path.join(path_input_dir, "source_plane%d.csv" % (j + 1)),
-            lat_lon_dep=data[:, :3],
-            strike=data[:, 5],
-            dip=data[:, 6],
-            rake=data[:, 4],
-            length_strike=Lx_list[j],
-            length_dip=Ly_list[j],
-            slip_m=data[:, 3] / 1e2,
-            m0=data[:, -1] / 1e7,
-            t_rup=data[:, -4],
-            t_ris=data[:, -3],
-            t_fal=data[:, -2],
-            srate_stf=srate_stf,
-            nx=source_shapes[j][0],
-            nz=source_shapes[j][1],
+        planes.append(
+            dict(
+                lat_lon_dep=data[:, :3],
+                strike=data[:, 5],
+                dip=data[:, 6],
+                rake=data[:, 4],
+                length_strike=Lx_list[j],
+                length_dip=Ly_list[j],
+                slip_m=data[:, 3] / 1e2,
+                m0=data[:, -1] / 1e7,
+                t_rup=data[:, -4],
+                t_ris=data[:, -3],
+                t_fal=data[:, -2],
+                nx=source_shapes[j][0],
+                nz=source_shapes[j][1],
+            )
         )
 
+    _write_source_planes(planes, path_input_dir, srate_stf)
     print("source_shapes=", source_shapes)
     print("convert usgs basic_inversion.param to input csv successfully")
     return source_shapes
+
+
+def _stf_length(t_rup, t_ris, t_fal, srate_stf):
+    return int(np.ceil(np.max(t_rup + t_ris + t_fal) * srate_stf)) + 1
+
+
+def _write_source_planes(planes, path_input_dir, srate_stf):
+    """Use a common time axis without allocating all segments' STFs together."""
+    if not planes:
+        raise ValueError("No source segments found")
+    n_stf = max(
+        _stf_length(p["t_rup"], p["t_ris"], p["t_fal"], srate_stf)
+        for p in planes
+    )
+    for k, plane in enumerate(planes, start=1):
+        write_source_plane_csv(
+            os.path.join(path_input_dir, "source_plane%d.csv" % k),
+            srate_stf=srate_stf,
+            n_stf=n_stf,
+            **plane,
+        )
 
 
 def create_triangle_stfs(t_rup, t_ris, t_fal, m0, srate_stf):
@@ -97,22 +120,18 @@ def create_triangle_stfs(t_rup, t_ris, t_fal, m0, srate_stf):
     t_rup, t_ris, t_fal, m0 = (np.asarray(v, dtype=float) for v in (t_rup, t_ris, t_fal, m0))
     N_sub = len(m0)
     # the longest t_rup + t_ris + t_fal of all sub faults
-    nt = int(np.ceil(np.max(t_rup + t_ris + t_fal) * srate_stf)) + 1
+    nt = _stf_length(t_rup, t_ris, t_fal, srate_stf)
     sub_stfs = np.zeros([N_sub, nt])
     for i in range(N_sub):
         start = round(t_rup[i] * srate_stf)
         peak = round((t_rup[i] + t_ris[i]) * srate_stf)
         end = round((t_rup[i] + t_ris[i] + t_fal[i]) * srate_stf)
-        sub_stfs[i, start:peak] = np.linspace(
-            0, peak - start - 1, peak - start, endpoint=True
-        )
-        sub_stfs[i, peak:end] = np.linspace(end - peak, 1, end - peak, endpoint=True)
-        area = np.sum(sub_stfs[i, start:end] / srate_stf)
-        if area > 0:
-            sub_stfs[i, start:end] = sub_stfs[i, start:end] / area * m0[i]
-        else:
-            # duration shorter than one sample: impulse carrying the moment
-            sub_stfs[i, start] = m0[i] * srate_stf
+        # Both slopes share a unit peak. A zero-length fall keeps that peak
+        # at the last sample, including the single-sample impulse case.
+        sub_stfs[i, start:peak] = np.linspace(0, 1, peak - start, endpoint=False)
+        sub_stfs[i, peak : end + 1] = np.linspace(1, 0, end - peak + 1)
+        pulse = sub_stfs[i, start : end + 1]
+        pulse *= m0[i] / (pulse.sum() / srate_stf)
     return sub_stfs
 
 
@@ -132,9 +151,11 @@ def write_source_plane_csv(
     srate_stf,
     nx,
     nz,
+    *,
+    n_stf=None,
 ):
     """
-    Write one source_plane csv file.
+    Write one source_plane csv file, optionally padding the STF to n_stf samples.
     Input rows are ordered row by row along dip (nz rows of nx sub faults), the
     output rows are ordered along strike (nx columns of nz sub faults) as required
     by source_shapes = [nx, nz].
@@ -149,7 +170,11 @@ def write_source_plane_csv(
             "nx (%d) * nz (%d) != number of sub faults (%d)" % (nx, nz, N_sub)
         )
     sub_stfs = create_triangle_stfs(t_rup, t_ris, t_fal, m0, srate_stf)
-    source_plane = np.zeros((N_sub, 10 + sub_stfs.shape[1]))
+    if n_stf is None:
+        n_stf = sub_stfs.shape[1]
+    if n_stf < sub_stfs.shape[1]:
+        raise ValueError("n_stf is shorter than the source time function")
+    source_plane = np.zeros((N_sub, 10 + n_stf))
     source_plane[:, :3] = lat_lon_dep
     source_plane[:, 3] = strike
     source_plane[:, 4] = dip
@@ -158,7 +183,7 @@ def write_source_plane_csv(
     source_plane[:, 7] = length_dip
     source_plane[:, 8] = slip_m
     source_plane[:, 9] = m0
-    source_plane[:, 10:] = sub_stfs
+    source_plane[:, 10 : 10 + sub_stfs.shape[1]] = sub_stfs
     order = np.arange(N_sub).reshape(nz, nx).T.flatten()
     source_plane = source_plane[order, :]
     pd.DataFrame(source_plane).to_csv(str(path_csv), header=False, index=False)
@@ -268,6 +293,7 @@ def convert_fsp2source_csvs(
             raise ValueError("Column %s is required in the fsp file" % name)
 
     source_shapes = []
+    planes = []
     k = 0
     for seg in segments:
         if not seg["rows"]:
@@ -294,25 +320,26 @@ def convert_fsp2source_csvs(
             else np.full(N_sub, header.get("rake"))
         )
         rise = data[:, col["RISE"]]
-        write_source_plane_csv(
-            path_csv=os.path.join(path_input_dir, "source_plane%d.csv" % k),
-            lat_lon_dep=data[:, [col["LAT"], col["LON"], col["Z"]]],
-            strike=seg["strike"],
-            dip=seg["dip"],
-            rake=rake,
-            length_strike=length_strike,
-            length_dip=length_dip,
-            slip_m=data[:, col["SLIP"]],
-            m0=data[:, col["SF_MOMENT"]],
-            t_rup=data[:, col["TRUP"]],
-            t_ris=rise_ratio * rise,
-            t_fal=(1 - rise_ratio) * rise,
-            srate_stf=srate_stf,
-            nx=nx,
-            nz=nz,
+        planes.append(
+            dict(
+                lat_lon_dep=data[:, [col["LAT"], col["LON"], col["Z"]]],
+                strike=seg["strike"],
+                dip=seg["dip"],
+                rake=rake,
+                length_strike=length_strike,
+                length_dip=length_dip,
+                slip_m=data[:, col["SLIP"]],
+                m0=data[:, col["SF_MOMENT"]],
+                t_rup=data[:, col["TRUP"]],
+                t_ris=rise_ratio * rise,
+                t_fal=(1 - rise_ratio) * rise,
+                nx=nx,
+                nz=nz,
+            )
         )
         source_shapes.append([nx, nz])
 
+    _write_source_planes(planes, path_input_dir, srate_stf)
     print("source_shapes=", source_shapes)
     print("convert fsp to input csv successfully")
     return source_shapes
@@ -332,6 +359,10 @@ def convert_source_csvs2coulomb3(
         "\n  #   X-start    Y-start     X-fin      Y-fin   Kode  rake     netslip   dip angle     top      bot\n",
         "xxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx xxxxxxxxxx\n",
     ]
+    # Coulomb3 has a single Cartesian frame. Use the same local projection
+    # for source centers and grid nodes, even if obs_ref differs.
+    lat0, lon0 = config.source_ref
+    km_per_lon_deg = d2km * np.cos(np.deg2rad(lat0))
     N_srcs = 0
     for ind_src in range(len(config.source_inds)):
         source_plane = read_source_array(
@@ -340,11 +371,10 @@ def convert_source_csvs2coulomb3(
             shift2corner=False,
         )
         N_srcs = N_srcs + len(source_plane)
-        sub_faults = convert_sub_faults_geo2ned(
-            sub_faults=source_plane[:, :3],
-            source_point=np.concatenate([config.source_ref, np.zeros(1)]),
-            approximate=True,
-        )
+        sub_faults = source_plane[:, :3].copy()
+        sub_faults[:, 0] = (sub_faults[:, 0] - lat0) * d2km
+        sub_faults[:, 1] = (sub_faults[:, 1] - lon0) * km_per_lon_deg
+        sub_faults *= 1e3  # NED in meters for reshape_sub_faults
         sub_fms = source_plane[:, 3:6]
         sub_lengths = source_plane[:, 6:8] * 1e3
         num_strike = config.source_shapes[ind_src][0]
@@ -449,13 +479,11 @@ def convert_source_csvs2coulomb3(
             "S3DR=        109.000 S3DP=         -0.010 S3IN=          0.000 S3GD=          0.000\n",
         ]
 
-    # exchange x,y direction to correspond x-east, y-north
-    x_min = (config.obs_lat_range[0] - config.obs_ref[0]) * d2km
-    x_max = (config.obs_lat_range[1] - config.obs_ref[0]) * d2km
-    y_min = (config.obs_lon_range[0] - config.obs_ref[1]) * d2km
-    y_max = (config.obs_lon_range[1] - config.obs_ref[1]) * d2km
-    delta_x = config.obs_delta_lat * d2km
-    delta_y = config.obs_delta_lon * d2km
+    # Coulomb3 x is east, y is north (km).
+    x_min, x_max = (np.asarray(config.obs_lon_range) - lon0) * km_per_lon_deg
+    y_min, y_max = (np.asarray(config.obs_lat_range) - lat0) * d2km
+    delta_x = config.obs_delta_lon * km_per_lon_deg
+    delta_y = config.obs_delta_lat * d2km
 
     def format_coulomb_value(value, width=15, precision=7):
         """Helper function to format numbers for Coulomb input."""
@@ -466,12 +494,12 @@ def convert_source_csvs2coulomb3(
 
     lines_grid = [
         "\n Grid Parameters\n",
-        f"1 ----------------------------  Start-x ={format_coulomb_value(y_min)}\n",
-        f"2 ----------------------------  Start-y ={format_coulomb_value(x_min)}\n",
-        f"3 --------------------------   Finish-x ={format_coulomb_value(y_max)}\n",
-        f"4 --------------------------   Finish-y ={format_coulomb_value(x_max)}\n",
-        f"5 -----------------------   x-increment ={format_coulomb_value(delta_y)}\n",
-        f"6 -----------------------   y-increment ={format_coulomb_value(delta_x)}\n",
+        f"1 ----------------------------  Start-x ={format_coulomb_value(x_min)}\n",
+        f"2 ----------------------------  Start-y ={format_coulomb_value(y_min)}\n",
+        f"3 --------------------------   Finish-x ={format_coulomb_value(x_max)}\n",
+        f"4 --------------------------   Finish-y ={format_coulomb_value(y_max)}\n",
+        f"5 -----------------------   x-increment ={format_coulomb_value(delta_x)}\n",
+        f"6 -----------------------   y-increment ={format_coulomb_value(delta_y)}\n",
     ]
 
     lines = lines_head + lines_regional_stress + lines_srcs + lines_grid

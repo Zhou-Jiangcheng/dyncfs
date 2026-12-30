@@ -3,6 +3,7 @@ import datetime
 import hashlib
 import math
 import os
+from itertools import product
 from typing import Union
 import pickle
 import json
@@ -26,13 +27,14 @@ from pygrnwang.create_qseis2025_bulk import (
     pre_process_qseis2025,
     create_grnlib_qseis2025_parallel,
 )
-from pygrnwang.read_qseis2025 import seek_qseis2025
+from pygrnwang.read_qseis2025 import get_sorted_grid_params, seek_qseis2025
 from pygrnwang.focal_mechanism import plane2nd, check_convert_fm, mt2plane
 from pygrnwang.signal_process import resample
 
 from .configuration import CfsConfig
 from .signal_process import correct_zero_frequency
 from .cfs_static import (
+    _optimal_slip_direction,
     cal_coulomb_failure_stress,
     cal_coulomb_failure_stress_poroelasticity,
 )
@@ -51,12 +53,15 @@ from .utils import (
 def create_dynamic_lib(config: CfsConfig):
     s = datetime.datetime.now()
     if config.use_spherical:
+        dt = config.sampling_interval_cfs
+        lead = _qssp_lead_samples(config.time_reduction, dt)
+        native_window = config.time_window + lead * dt
         pre_process_qssp2020(
             processes_num=config.processes_num,
             path_green=config.path_green_dynamic,
             event_depth_list=config.event_depth_list,
             receiver_depth_list=config.receiver_depth_list,
-            spec_time_window=config.spec_time_window,
+            spec_time_window=max(config.spec_time_window, native_window),
             sampling_interval=config.sampling_interval_cfs,
             max_frequency=config.max_frequency,
             max_slowness=config.max_slowness,
@@ -74,7 +79,7 @@ def create_dynamic_lib(config: CfsConfig):
             source_radius=config.source_radius,
             source_duration=config.wavelet_duration * config.sampling_interval_cfs,
             output_observables=config.output_observables,
-            time_window=config.time_window,
+            time_window=native_window,
             time_reduction=config.time_reduction,
             dist_range=config.grn_dist_range,
             delta_dist=config.grn_delta_dist,
@@ -125,6 +130,122 @@ def create_dynamic_lib(config: CfsConfig):
     print("run time:", e - s)
 
 
+def _qssp_lead_samples(time_reduction, dt):
+    # pygrnwang 3.1 interpolates fractional shifts. Keep both neighbors of
+    # the final sample, snapping only floating point noise at integer offsets.
+    offset = -time_reduction * (1 / dt)
+    nearest = round(offset)
+    if abs(offset - nearest) <= 8 * np.finfo(float).eps * max(1, abs(offset)):
+        offset = nearest
+    return max(0, math.ceil(offset))
+
+
+def _output_samples(info, use_spherical):
+    count = round(info["sampling_num"])
+    if use_spherical:
+        count -= _qssp_lead_samples(info.get("time_reduction", 0), info["sampling_interval"])
+    if count <= 0:
+        raise ValueError("No post-origin samples available. Rebuild the QSSP library.")
+    return count
+
+
+def _load_green_info(config):
+    with open(os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r") as fr:
+        info = json.load(fr)
+    available = _output_samples(info, config.use_spherical)
+    if available != config.sampling_num:
+        raise ValueError(
+            f"The library provides {available} output samples, expected "
+            f"{config.sampling_num}. Rebuild it in a new directory with the "
+            "configured time window, including any pre-origin samples."
+        )
+    return info
+
+
+def _depth_nodes(depth, grid):
+    if grid is None:
+        return [(depth, 1.0)]
+    low, high, fraction = get_sorted_grid_params(depth, np.atleast_1d(grid))
+    if fraction <= 1e-4 or low == high:
+        return [(low, 1.0)]
+    if fraction == 1:
+        return [(high, 1.0)]
+    return [(low, 1 - fraction), (high, fraction)]
+
+
+def _distance_nodes(dist, info):
+    if "grn_dist_range" not in info:
+        return [(dist, 1.0)]
+    start = info["grn_dist_range"][0]
+    step = info["grn_delta_dist"]
+    index = max(0.0, (dist - start) / step)
+    lower = math.floor(index)
+    fraction = index - lower
+    low = start + lower * step
+    if fraction < 1e-4:
+        return [(low, 1.0)]
+    return [(low, 1 - fraction), (start + (lower + 1) * step, fraction)]
+
+
+def _interpolated_stress(
+    path_green, info, use_spherical, source_depth, obs_depth,
+    distance, azimuth, mechanism, n_samples,
+):
+    """Remove each node's own pre-P baseline before trilinear interpolation."""
+    seek = seek_qssp2020 if use_spherical else seek_qseis2025
+    rate = 1 / info["sampling_interval"]
+    src = _depth_nodes(source_depth, info.get("event_depth_list"))
+    rec = _depth_nodes(obs_depth, info.get("receiver_depth_list"))
+    distances = _distance_nodes(distance, info)
+    result = np.zeros((6, n_samples))
+    earliest_p, latest_phase = np.inf, 0.0
+    for (z_src, ws), (z_rec, wr), (dist, wd) in product(src, rec, distances):
+        trace, arrivals, *_ = seek(
+            path_green=path_green,
+            event_depth_km=z_src,
+            receiver_depth_km=z_rec,
+            az_deg=azimuth,
+            dist_km=dist,
+            focal_mechanism=mechanism,
+            srate=rate,
+            before_p=None,
+            pad_zeros=True,
+            shift=False,
+            rotate=True,
+            only_seismograms=False,
+            output_type="stress",
+            model_name=info["path_nd_without_Q"],
+            green_info=info,
+            interpolate_type=0,
+        )
+        # Discard QSSP's trailing shift padding, not physical post-origin samples.
+        trace = trace[:, :n_samples]
+        if arrivals is None:
+            arrivals = {}
+        p = arrivals.get("p_onset")
+        s = arrivals.get("s_onset")
+        if p is None or not np.isfinite(p):
+            # No reliable pre-P interval. Preserve the trace and signal that
+            # timing-based processing of the combined waveform is unsafe.
+            earliest_p = np.nan
+        else:
+            if p > 0:
+                stop = max(1, round((p - 1) * rate))
+                trace = trace - trace[:, :stop].mean(axis=1, keepdims=True)
+            earliest_p = min(earliest_p, p)
+            latest_phase = max(latest_phase, p)
+        if s is not None and np.isfinite(s):
+            latest_phase = max(latest_phase, s)
+        result += (ws * wr * wd) * trace
+    return result, earliest_p, latest_phase
+
+
+def _zero_integral(samples):
+    # Scale the tolerance by total absolute amplitude so even tiny positive
+    # STFs remain valid while cancellation at roundoff level counts as zero.
+    return abs(np.sum(samples)) <= np.finfo(float).eps * np.sum(np.abs(samples))
+
+
 def synthesize_dynamic_stress(
     path_green,
     source_array,
@@ -147,7 +268,7 @@ def synthesize_dynamic_stress(
                         [lat(deg), lon(deg), depth(km)]
     :param srate_stf: Sampling rate of stf in Hz.
     :param static_stress: Static stress tensor used for correcting zero-frequency values.
-    :param max_slowness: Seismograms after dist(km)*max_slowness(s/km) will be set to 0.
+    :param max_slowness: Optional slowness bound (s/km) for late-time processing.
     :param green_info:
     :param use_spherical:
     :return: stress_ned, shape is (sampling_num, 6)
@@ -155,95 +276,48 @@ def synthesize_dynamic_stress(
     if green_info is None:
         with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
             green_info = json.load(fr)
-    sampling_num = round(green_info["sampling_num"])
+    sampling_num = _output_samples(green_info, use_spherical)
     srate_cfs = 1 / green_info["sampling_interval"]
 
-    # lat lon dep len_strike len_dip slip m0 strike dip rake stf
     stress_enz = np.zeros((sampling_num, 6))
     sub_faults_source = source_array[:, :3]
     sub_fms = source_array[:, 3:6]
     sub_m0s = source_array[:, 9]
     sub_stfs = source_array[:, 10:]
     tp_min = np.inf
-    dist_km_max = -np.inf
+    latest_time = 0.0
+    last_stf_sample = 0
+    missing_p = False
     for i in range(sub_faults_source.shape[0]):
-        # print(i, sub_faults_source[i])
-        sub_stf = resample(
-            sub_stfs[i],
-            srate_old=srate_stf,
-            srate_new=srate_cfs,
-            zero_phase=True,
-        )
-        m0_sub_stf = np.sum(sub_stf) / srate_cfs
-        if m0_sub_stf != 0:
-            sub_stf = sub_stf / m0_sub_stf * sub_m0s[i]
-        else:
+        if sub_m0s[i] == 0:
             continue
+        stf = np.asarray(sub_stfs[i], dtype=float)
+        if _zero_integral(stf):
+            continue
+        sub_stf = resample(stf, srate_old=srate_stf, srate_new=srate_cfs, zero_phase=True)
+        if _zero_integral(sub_stf):
+            continue
+        sub_stf = sub_stf / (np.sum(sub_stf) / srate_cfs) * sub_m0s[i]
         dist_in_km, az_in_deg = spherical_dist_azimuth_km(
             lat1=sub_faults_source[i][0],
             lon1=sub_faults_source[i][1],
             lat2=obs_array_single_point[0],
             lon2=obs_array_single_point[1],
         )
-        focal_mechanism = sub_fms[i]
-        if use_spherical:
-            (
-                stress_enz_1source,
-                tpts_table,
-                _,
-                _,
-                grn_dep_source,
-                grn_dep_receiver,
-                grn_dist,
-            ) = seek_qssp2020(
-                path_green=path_green,
-                event_depth_km=sub_faults_source[i, 2],
-                receiver_depth_km=obs_array_single_point[2],
-                az_deg=az_in_deg,
-                dist_km=dist_in_km,
-                focal_mechanism=focal_mechanism,
-                srate=srate_cfs,
-                before_p=None,
-                pad_zeros=True,
-                shift=False,
-                rotate=True,
-                only_seismograms=False,
-                output_type="stress",
-                model_name=green_info["path_nd_without_Q"],
-                green_info=green_info,
-                interpolate_type=1,
-            )
-        else:
-            (
-                stress_enz_1source,
-                tpts_table,
-                _,
-                _,
-                grn_dep_source,
-                grn_dep_receiver,
-                grn_dist,
-            ) = seek_qseis2025(
-                path_green=path_green,
-                event_depth_km=sub_faults_source[i, 2],
-                receiver_depth_km=obs_array_single_point[2],
-                az_deg=az_in_deg,
-                dist_km=dist_in_km,
-                focal_mechanism=focal_mechanism,
-                srate=srate_cfs,
-                before_p=None,
-                pad_zeros=True,
-                shift=False,
-                rotate=True,
-                only_seismograms=False,
-                output_type="stress",
-                model_name=green_info["path_nd_without_Q"],
-                green_info=green_info,
-                interpolate_type=1,
-            )
-        tp_i = tpts_table["p_onset"]
-        tp_ic = max(1, round((tp_i - 1) * srate_cfs))
-        before_p_mean = np.array([np.mean(stress_enz_1source[:, :tp_ic], axis=1)]).T
-        stress_enz_1source = stress_enz_1source - before_p_mean
+        src_depth = sub_faults_source[i, 2]
+        rec_depth = obs_array_single_point[2]
+        stress_enz_1source, tp_i, last_phase = _interpolated_stress(
+            path_green, green_info, use_spherical, src_depth, rec_depth,
+            dist_in_km, az_in_deg, sub_fms[i], sampling_num,
+        )
+        missing_p |= not np.isfinite(tp_i)
+        tp_min = min(tp_min, tp_i)
+        if max_slowness is not None:
+            # A horizontal-distance bound alone can precede the direct waves
+            # for deep sources. Also protect the latest contributing P/S onset.
+            distance = math.hypot(dist_in_km, src_depth - rec_depth)
+            latest_time = max(latest_time, distance * max_slowness, last_phase)
+            last_stf_sample = max(last_stf_sample, np.flatnonzero(stf)[-1] + 1)
         conv_result = (
             signal.convolve(
                 stress_enz_1source.T, sub_stf[:, None], mode="full", method="auto"
@@ -252,51 +326,38 @@ def synthesize_dynamic_stress(
         )
         stress_enz_1source = conv_result[:sampling_num, :]
         stress_enz = stress_enz + stress_enz_1source
-        if tp_min > tp_i:
-            tp_min = tp_i
-        if dist_km_max < dist_in_km:
-            dist_km_max = dist_in_km
-
-    # wavelet_duration in samples
-    if use_spherical:
-        wavelet_duration = round(green_info["source_duration"] * srate_cfs)
-    else:
-        wavelet_duration = green_info["wavelet_duration"]
-    if max_slowness is not None and np.isfinite(tp_min):
-        # all terms in samples
-        tc2 = round(
-            dist_km_max * max_slowness * srate_cfs
-            + 1.5 * wavelet_duration
-            + sub_stfs.shape[1] * srate_cfs / srate_stf
+    if missing_p:
+        warnings.warn(
+            "Missing P onset. Retained uncorrected nodes and skipped tail and "
+            "zero-frequency corrections for this receiver.", RuntimeWarning,
         )
-        tc2 = min(tc2, sampling_num)
-    if (static_stress is not None) and (max_slowness is not None) and np.isfinite(tp_min):
-        tc1 = max(1, round(tp_min * srate_cfs - 1))
-        stress_rate_enz = (
-            signal.convolve(
-                stress_enz, np.array([1, -1])[:, None], mode="same", method="auto"
-            )
-            * srate_cfs
+    elif max_slowness is not None and np.isfinite(tp_min):
+        wavelet_duration = (
+            round(green_info["source_duration"] * srate_cfs)
+            if use_spherical else green_info["wavelet_duration"]
         )
-        if tc2 - tc1 > 1:
-            for i_cor in range(6):
-                stress_rate_enz[:, i_cor] = correct_zero_frequency(
-                    data=stress_rate_enz[:, i_cor],
-                    srate=srate_cfs,
-                    A0=static_stress[i_cor],
-                    f_c=min(4, tc2 - tc1),
-                    tc1=tc1,
-                    tc2=tc2,
-                    ratio_interp=0,
-                )
-                stress_enz[:, i_cor] = np.cumsum(stress_rate_enz[:, i_cor]) / srate_cfs
-    elif max_slowness is not None and np.isfinite(tp_min) and tc2 < sampling_num:
-        i0 = min(tc2 + round(10 * srate_cfs), sampling_num - 1)
-        i1 = min(tc2 + round(20 * srate_cfs), sampling_num)
-        final_values = np.mean(stress_enz[i0:i1, :], axis=0)
-        stress_enz[tc2:, :] = np.array([final_values]) * np.ones_like(
-            stress_enz[tc2:, :]
+        tc2 = min(
+            sampling_num,
+            math.ceil(
+                latest_time * srate_cfs
+                + 1.5 * wavelet_duration
+                + last_stf_sample * srate_cfs / srate_stf
+            ),
         )
+        if static_stress is not None:
+            tc1 = max(0, math.ceil(tp_min * srate_cfs))
+            if tc2 - tc1 > 1:
+                rate = np.diff(stress_enz, axis=0, prepend=0.0) * srate_cfs
+                for j in range(6):
+                    corrected = correct_zero_frequency(
+                        data=rate[:, j], srate=srate_cfs, A0=static_stress[j],
+                        f_c=min(4, tc2 - tc1), tc1=tc1, tc2=tc2, ratio_interp=0,
+                    )
+                    stress_enz[:, j] = np.cumsum(corrected) / srate_cfs
+        elif tc2 < sampling_num:
+            i0 = min(tc2 + round(10 * srate_cfs), sampling_num - 1)
+            i1 = min(max(i0 + 1, tc2 + round(20 * srate_cfs)), sampling_num)
+            stress_enz[tc2:] = stress_enz[i0:i1].mean(axis=0)
 
     # sigma_ee, sigma_en, sigma_ez, sigma_nn, sigma_nz, sigma_zz
     # sigma_nn, sigma_ne, sigma_nd, sigma_ee, sigma_ed, sigma_dd
@@ -326,6 +387,7 @@ def stress_cache_signature(
     """
     source_array = np.ascontiguousarray(source_array, dtype=np.float64)
     return {
+        "synthesis_version": 3,
         "path_green": os.path.abspath(path_green),
         "green_info_sha1": hashlib.sha1(
             json.dumps(green_info, sort_keys=True, default=str).encode()
@@ -420,6 +482,28 @@ def cal_stress_vector_ned_dynamic(stress_ned, n):
     return sigma_vector
 
 
+def _receiver_name(point):
+    return "%.4f_%.4f_%.4f" % tuple(map(float, point[:3]))
+
+
+def _receiver_result_dirs(path_results_each, obs_plane, *, create=False):
+    """Keep legacy point names, isolating repeated names by input row."""
+    seen = set()
+    directories = []
+    for i, point in enumerate(obs_plane):
+        name = _receiver_name(point)
+        directory = path_results_each
+        if name in seen:
+            # Allocate before launching workers. All projections and the stress
+            # cache for this receiver must use the same private directory.
+            directory = os.path.join(path_results_each, f"row_{i}")
+            if create:
+                os.makedirs(directory, exist_ok=True)
+        seen.add(name)
+        directories.append(directory)
+    return directories
+
+
 def cal_cfs_dynamic_single_point_fm(
     path_green: str,
     source_array: Union[np.ndarray, str],
@@ -448,7 +532,7 @@ def cal_cfs_dynamic_single_point_fm(
     :param srate_stf: Sampling rate of stf in Hz.
     :param mu_f: Coefficient or effective coefficient of friction.
     :param B_pore: Skempton's coefficient. If zero, the mu_f means effective coefficient of friction.
-    :param max_slowness: Seismograms after dist(km)*max_slowness(s/km) will be set to 0.
+    :param max_slowness: Optional slowness bound (s/km) for late-time processing.
     :param green_info:
     :param path_results_each:
     :param use_spherical:
@@ -467,11 +551,7 @@ def cal_cfs_dynamic_single_point_fm(
     )
     """
     print("obs point:", obs_array_single_point)
-    file_name = "%.4f_%.4f_%.4f" % (
-        float(obs_array_single_point[0]),
-        float(obs_array_single_point[1]),
-        float(obs_array_single_point[2]),
-    )
+    file_name = _receiver_name(obs_array_single_point)
 
     if isinstance(source_array, str):
         source_array = np.load(source_array)
@@ -581,7 +661,7 @@ def cal_cfs_dynamic_single_point_opt_rake(
             [s_nn, s_ne, s_nd, s_ee, s_ed, s_dd] (Pa);
     :param mu_f: Coefficient or effective coefficient of friction.
     :param B_pore: Skempton's coefficient. If zero, the mu_f means effective coefficient of friction.
-    :param max_slowness: Seismograms after dist(km)*max_slowness(s/km) will be set to 0.
+    :param max_slowness: Optional slowness bound (s/km) for late-time processing.
     :param green_info:
     :param path_results_each:
     :param use_spherical:
@@ -601,11 +681,7 @@ def cal_cfs_dynamic_single_point_opt_rake(
     )
     """
     print("obs point:", obs_array_single_point)
-    file_name = "%.4f_%.4f_%.4f" % (
-        float(obs_array_single_point[0]),
-        float(obs_array_single_point[1]),
-        float(obs_array_single_point[2]),
-    )
+    file_name = _receiver_name(obs_array_single_point)
 
     if isinstance(source_array, str):
         source_array = np.load(source_array)
@@ -636,7 +712,7 @@ def cal_cfs_dynamic_single_point_opt_rake(
 
     # Get plane normal n and two in-plane orthonormal directions via plane2nd:
     # - rake = 0° -> strike-parallel slip direction (basis u)
-    # - rake = 90° -> down-dip slip direction (basis v)
+    # - rake = 90° -> up-dip slip direction (basis v)
     n0, d_r0 = plane2nd(
         float(obs_array_single_point[3]),  # strike (deg)
         float(obs_array_single_point[4]),  # dip (deg)
@@ -651,15 +727,9 @@ def cal_cfs_dynamic_single_point_opt_rake(
     u = d_r0.flatten()  # (3,) - along strike
     v = d_r90.flatten()  # (3,) - along dip
 
-    # Optimal slip direction from the total stress (dynamic + tectonic):
-    # shear traction on the plane s = t - (n·t)*n, with t = S_total * n
     sigma_vec_total = cal_stress_vector_ned_dynamic(stress_total, n)  # (N,3)
-    sigma_n_total = np.einsum("ij,j->i", sigma_vec_total, n)  # (N,)
-    s_vec = sigma_vec_total - sigma_n_total[:, None] * n[None, :]  # (N,3)
-    s_norm = np.linalg.norm(s_vec, axis=1)  # (N,)
-    # Avoid division by zero
-    eps = 1e-20
-    d_opt = s_vec / (s_norm[:, None] + eps)  # (N,3)
+    stress_scale = np.max(np.abs(stress_ned), axis=1) + np.max(np.abs(tectonic_stress))
+    d_opt, rake_deg = _optimal_slip_direction(sigma_vec_total, u, v, stress_scale)
 
     # Stress changes (earthquake-induced only) projected on n and d_opt,
     # consistent with cal_cfs_static_single_point_opt_rake
@@ -680,12 +750,6 @@ def cal_cfs_dynamic_single_point_opt_rake(
             mu_f=mu_f,
             B_pore=B_pore,
         )
-
-    # Optimal rake angle (deg): d_opt = cos(rake)*u + sin(rake)*v  =>  rake = atan2(d·v, d·u)
-    du = np.einsum("ij,j->i", d_opt, u)  # (N,)
-    dv = np.einsum("ij,j->i", d_opt, v)  # (N,)
-    rake_rad = np.arctan2(dv, du)
-    rake_deg = np.rad2deg(rake_rad)
 
     if path_results_each is not None:
         results = (
@@ -763,7 +827,7 @@ def cal_cfs_dynamic_single_point_oop(
             [azimuth1, plunge1, azimuth2, plunge2, azimuth3, plunge3] (deg);
     :param mu_f: Coefficient or effective coefficient of friction.
     :param B_pore: Skempton's coefficient. If zero, the mu_f means effective coefficient of friction.
-    :param max_slowness: Seismograms after dist(km)*max_slowness(s/km) will be set to 0.
+    :param max_slowness: Optional slowness bound (s/km) for late-time processing.
     :param green_info:
     :param path_results_each:
     :param use_spherical:
@@ -785,11 +849,7 @@ def cal_cfs_dynamic_single_point_oop(
 
     """
     print("obs point:", obs_array_single_point)
-    file_name = "%.4f_%.4f_%.4f" % (
-        float(obs_array_single_point[0]),
-        float(obs_array_single_point[1]),
-        float(obs_array_single_point[2]),
-    )
+    file_name = _receiver_name(obs_array_single_point)
     if isinstance(source_array, str):
         source_array = np.load(source_array)
     if green_info is None:
@@ -980,10 +1040,7 @@ def prepare_compute_cfs(config: CfsConfig):
         source_array = ignore_slip_source_array(source_array, config.slip_thresh)
     if config.cut_stf > 0:
         source_array = cut_stf_modify_source_array(source_array, config.cut_stf)
-    with open(
-        os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r"
-    ) as fr:
-        green_info = json.load(fr)
+    green_info = _load_green_info(config)
     path_results_each = os.path.join(config.path_output, "grn_d", "results_each")
     os.makedirs(path_results_each, exist_ok=True)
     np.save(os.path.join(path_results_each, "source_array.npy"), source_array)
@@ -996,6 +1053,7 @@ def prepare_compute_cfs(config: CfsConfig):
         static_stress_obs = load_static_stress_enz(
             config, "stress_tensor_plane%d.npy" % ind_obs, len(obs_plane)
         )
+        result_dirs = _receiver_result_dirs(path_results_each, obs_plane, create=True)
         if config.optimal_type == 0:
             inp_list = []
             for i in range(len(obs_plane)):
@@ -1007,7 +1065,7 @@ def prepare_compute_cfs(config: CfsConfig):
                     config.B_pore,
                     config.max_slowness,
                     green_info,
-                    path_results_each,
+                    result_dirs[i],
                     config.use_spherical,
                     None if static_stress_obs is None else static_stress_obs[i],
                 ]
@@ -1028,7 +1086,7 @@ def prepare_compute_cfs(config: CfsConfig):
                     config.B_pore,
                     config.max_slowness,
                     green_info,
-                    path_results_each,
+                    result_dirs[i],
                     config.use_spherical,
                     None if static_stress_obs is None else static_stress_obs[i],
                 ]
@@ -1050,7 +1108,7 @@ def prepare_compute_cfs(config: CfsConfig):
                     config.B_pore,
                     config.max_slowness,
                     green_info,
-                    path_results_each,
+                    result_dirs[i],
                     config.use_spherical,
                     None if static_stress_obs is None else static_stress_obs[i],
                 ]
@@ -1186,10 +1244,7 @@ def compute_dynamic_cfs_sequential(config: CfsConfig):
         source_array = ignore_slip_source_array(source_array, config.slip_thresh)
     if config.cut_stf > 0:
         source_array = cut_stf_modify_source_array(source_array, config.cut_stf)
-    with open(
-        os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r"
-    ) as fr:
-        green_info = json.load(fr)
+    green_info = _load_green_info(config)
     path_results_each = os.path.join(config.path_output, "grn_d", "results_each")
     os.makedirs(path_results_each, exist_ok=True)
     for ind_obs in config.obs_inds:
@@ -1201,6 +1256,7 @@ def compute_dynamic_cfs_sequential(config: CfsConfig):
         static_stress_obs = load_static_stress_enz(
             config, "stress_tensor_plane%d.npy" % ind_obs, len(obs_plane)
         )
+        result_dirs = _receiver_result_dirs(path_results_each, obs_plane, create=True)
 
         if config.optimal_type == 0:
             for i in tqdm(
@@ -1219,7 +1275,7 @@ def compute_dynamic_cfs_sequential(config: CfsConfig):
                     static_stress=static_stress,
                     max_slowness=config.max_slowness,
                     green_info=green_info,
-                    path_results_each=path_results_each,
+                    path_results_each=result_dirs[i],
                     use_spherical=config.use_spherical,
                     check_finish=config.check_finished,
                 )
@@ -1240,7 +1296,7 @@ def compute_dynamic_cfs_sequential(config: CfsConfig):
                     static_stress=None if static_stress_obs is None else static_stress_obs[i],
                     max_slowness=config.max_slowness,
                     green_info=green_info,
-                    path_results_each=path_results_each,
+                    path_results_each=result_dirs[i],
                     use_spherical=config.use_spherical,
                     check_finish=config.check_finished,
                 )
@@ -1262,7 +1318,7 @@ def compute_dynamic_cfs_sequential(config: CfsConfig):
                     static_stress=None if static_stress_obs is None else static_stress_obs[i],
                     max_slowness=config.max_slowness,
                     green_info=green_info,
-                    path_results_each=path_results_each,
+                    path_results_each=result_dirs[i],
                     use_spherical=config.use_spherical,
                     check_finish=config.check_finished,
                 )
@@ -1318,11 +1374,10 @@ def read_stress_results(config: CfsConfig, obs_plane, ind_obs):
         key: np.zeros((len(obs_plane) * col_num, config.sampling_num))
         for key, _, col_num in file_info
     }
-    for i in range(len(obs_plane)):
-        lat, lon, dep = obs_plane[i, 0:3]
-        fname = "%.4f_%.4f_%.4f" % (lat, lon, dep)
+    for i, directory in enumerate(_receiver_result_dirs(path_results_each, obs_plane)):
+        fname = _receiver_name(obs_plane[i])
         for key, suffix, col_num in file_info:
-            arr = np.load(os.path.join(path_results_each, fname + suffix))
+            arr = np.load(os.path.join(directory, fname + suffix))
             data[key][i * col_num : (i + 1) * col_num] = arr.T
 
     for key, arr in data.items():
@@ -1365,10 +1420,7 @@ def prepare_compute_cfs_fix_depth(
             "receiver_mechanism is (strike, dip, rake)=(%.2f, %.2f, %.2f) deg."
             % (receiver_mechanism[0], receiver_mechanism[1], receiver_mechanism[2])
         )
-    with open(
-        os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r"
-    ) as fr:
-        green_info = json.load(fr)
+    green_info = _load_green_info(config)
     path_results_each = os.path.join(config.path_output, "grn_d", "results_each")
     os.makedirs(path_results_each, exist_ok=True)
 
@@ -1394,12 +1446,6 @@ def prepare_compute_cfs_fix_depth(
     elif config.optimal_type == 2:
         obs_plane = obs_plane[:, :3]
 
-    with open(
-        os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r"
-    ) as fr:
-        green_info = json.load(fr)
-    path_results_each = os.path.join(config.path_output, "grn_d", "results_each")
-    os.makedirs(path_results_each, exist_ok=True)
     np.save(os.path.join(path_results_each, "source_array.npy"), source_array)
     np.save(
         os.path.join(path_results_each, "obs_plane_%.2f.npy" % obs_depth), obs_plane
@@ -1407,6 +1453,7 @@ def prepare_compute_cfs_fix_depth(
     static_stress_obs = load_static_stress_enz(
         config, "stress_tensor_dep_%.2f.npy" % obs_depth, len(obs_plane)
     )
+    result_dirs = _receiver_result_dirs(path_results_each, obs_plane, create=True)
 
     if config.optimal_type == 0:
         inp_list = []
@@ -1419,7 +1466,7 @@ def prepare_compute_cfs_fix_depth(
                 config.B_pore,
                 config.max_slowness,
                 green_info,
-                path_results_each,
+                result_dirs[i],
                 config.use_spherical,
                 None if static_stress_obs is None else static_stress_obs[i],
             ]
@@ -1440,7 +1487,7 @@ def prepare_compute_cfs_fix_depth(
                 config.B_pore,
                 config.max_slowness,
                 green_info,
-                path_results_each,
+                result_dirs[i],
                 config.use_spherical,
                 None if static_stress_obs is None else static_stress_obs[i],
             ]
@@ -1462,7 +1509,7 @@ def prepare_compute_cfs_fix_depth(
                 config.B_pore,
                 config.max_slowness,
                 green_info,
-                path_results_each,
+                result_dirs[i],
                 config.use_spherical,
                 None if static_stress_obs is None else static_stress_obs[i],
             ]
@@ -1575,10 +1622,7 @@ def compute_dynamic_cfs_fix_depth_sequential(
             "receiver_mechanism is (strike, dip, rake)=(%.2f, %.2f, %.2f) deg."
             % (receiver_mechanism[0], receiver_mechanism[1], receiver_mechanism[2])
         )
-    with open(
-        os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r"
-    ) as fr:
-        green_info = json.load(fr)
+    green_info = _load_green_info(config)
     path_results_each = os.path.join(config.path_output, "grn_d", "results_each")
     os.makedirs(path_results_each, exist_ok=True)
 
@@ -1604,6 +1648,7 @@ def compute_dynamic_cfs_fix_depth_sequential(
     static_stress_obs = load_static_stress_enz(
         config, "stress_tensor_dep_%.2f.npy" % obs_depth, len(obs_plane)
     )
+    result_dirs = _receiver_result_dirs(path_results_each, obs_plane, create=True)
 
     for i in tqdm(
         range(len(obs_plane)),
@@ -1621,7 +1666,7 @@ def compute_dynamic_cfs_fix_depth_sequential(
                 static_stress=static_stress,
                 max_slowness=config.max_slowness,
                 green_info=green_info,
-                path_results_each=path_results_each,
+                path_results_each=result_dirs[i],
                 use_spherical=config.use_spherical,
                 check_finish=config.check_finished,
             )
@@ -1637,7 +1682,7 @@ def compute_dynamic_cfs_fix_depth_sequential(
                 static_stress=static_stress,
                 max_slowness=config.max_slowness,
                 green_info=green_info,
-                path_results_each=path_results_each,
+                path_results_each=result_dirs[i],
                 use_spherical=config.use_spherical,
                 check_finish=config.check_finished,
             )
@@ -1654,7 +1699,7 @@ def compute_dynamic_cfs_fix_depth_sequential(
                 static_stress=static_stress,
                 max_slowness=config.max_slowness,
                 green_info=green_info,
-                path_results_each=path_results_each,
+                path_results_each=result_dirs[i],
                 use_spherical=config.use_spherical,
                 check_finish=config.check_finished,
             )
@@ -1702,11 +1747,10 @@ def read_stress_results_fix_depth(config: CfsConfig, obs_plane, obs_depth):
         key: np.zeros((len(obs_plane) * col_num, config.sampling_num))
         for key, _, col_num in file_info
     }
-    for i in range(len(obs_plane)):
-        lat, lon, dep = obs_plane[i, 0:3]
-        fname = "%.4f_%.4f_%.4f" % (lat, lon, dep)
+    for i, directory in enumerate(_receiver_result_dirs(path_results_each, obs_plane)):
+        fname = _receiver_name(obs_plane[i])
         for key, suffix, col_num in file_info:
-            arr = np.load(os.path.join(path_results_each, fname + suffix))
+            arr = np.load(os.path.join(directory, fname + suffix))
             data[key][i * col_num : (i + 1) * col_num] = arr.T
 
     for key, arr in data.items():

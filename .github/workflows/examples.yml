@@ -1,0 +1,94 @@
+name: Tutorial calculations
+
+on:
+  pull_request:
+    paths: ["docs/examples/**", "examples/wenchuan/input/model.nd", "dyncfs/**", "tests/**", "setup.py", "pyproject.toml", ".github/workflows/examples.yml"]
+  push:
+    branches: [main]
+    paths: ["docs/examples/**", "examples/wenchuan/input/model.nd", "dyncfs/**", "tests/**", "setup.py", "pyproject.toml", ".github/workflows/examples.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gfortran
+          - os: windows-latest
+            compiler: gfortran=15.2.0=hf1b5d6d_19
+          - os: macos-latest
+            compiler: gfortran
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check out the backend used for the reference calculations
+        uses: actions/checkout@v6
+        with:
+          repository: Zhou-Jiangcheng/pygrnwang
+          ref: 0e2682fc62a8d0c0cd1a1afeb39fd60c9717d2be
+          path: backend
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@v4
+        with:
+          miniforge-version: latest
+          python-version: "3.12"
+          activate-environment: dyncfs-examples
+          channels: conda-forge
+          channel-priority: strict
+      - name: Install scientific environment and compiler
+        run: |
+          conda install -y -c conda-forge numpy scipy pandas obspy tqdm matplotlib "${{ matrix.compiler }}" pip
+          gfortran --version
+      - name: Install the backend and DynCFS
+        run: |
+          python -m pip install -e ./backend
+          python -m pip install -e .
+          python -m pip check
+          dyncfs --help
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Calculate and check static stresses
+        run: python docs/examples/quickstart.py --output-dir runs/static
+      - name: Prepare dynamic inputs
+        run: python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
+      - name: Calculate and check QSEIS2025 stress histories
+        run: |
+          python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
+          python - <<'PY'
+          from pathlib import Path
+          import numpy as np
+
+          folder = Path("runs/dynamic/results/dynamic")
+          def read(name):
+              return np.loadtxt(folder / f"{name}_dynamic_plane1.csv", delimiter=",", ndmin=2)
+
+          tensor, normal, shear, cfs = map(read, ["stress_ned", "normal_stress", "shear_stress", "cfs"])
+          assert tensor.shape == (18, 256) and np.isfinite(tensor).all()
+          assert cfs.shape == normal.shape == shear.shape == (3, 256)
+          assert np.isfinite(cfs).all() and np.all(np.max(np.abs(cfs), axis=1) > 0)
+          np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-8)
+          print("Peak absolute CFS (Pa)", np.max(np.abs(cfs), axis=1))
+          PY
+      - name: Upload calculation evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tutorial-results-${{ matrix.os }}
+          path: |
+            runs/static/summary.json
+            runs/static/static_cfs.png
+            runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv
+          if-no-files-found: warn
+          retention-days: 14

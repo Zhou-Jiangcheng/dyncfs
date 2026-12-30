@@ -1,26 +1,111 @@
 # Wenchuan earthquake
 
-This example uses a finite-fault model of the 2008 Wenchuan earthquake.
-The model has five source planes with a total scalar moment of
-1.04 × 10²¹ N m (Mw 7.95). It runs two calculations:
+How quickly did rupture on plane 4 load plane 5 during the 2008 Wenchuan
+earthquake? Compare the dynamic stress history at 102 receivers with a
+sequence of quasi-static calculations. A separate calculation uses all
+five source planes to map static stress at 15 km depth.
 
-1. **Stress history on a receiver fault.** Source plane 4 loads plane 5.
-   The example computes quasi-static and dynamic CFS as the rupture grows.
-2. **Static CFS map at 15 km depth.** All five planes load a geographic
-   grid. The map is computed in a layered model and in a homogeneous
-   half-space.
+## Run the calculation
 
-The input data and the original scripts are in `examples/wenchuan/`.
+Use the [installed environment](../installation.md) and the **DynCFS
+repository root**, the directory containing `pyproject.toml`. The runner
+reads `examples/wenchuan/wenchuan.ini` and `examples/wenchuan/input/`,
+copies the inputs and writes absolute paths in `runs/wenchuan/case.ini`.
+Leave the original INI unchanged. Choose a fresh directory outside
+`examples/wenchuan/` and use the same name in all the following commands.
+
+```bash
+python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wenchuan --processes 4 --stage static
+python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wenchuan --processes 4 --stage dynamic-library
+python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wenchuan --processes 4 --stage dynamic
+```
+
+1. **Static** builds EDGRN2/EDCMP2 libraries, evaluates the plane and
+   computes both maps. For a smaller map, add `--map-spacing 0.05` to
+   **all three** commands in a separate directory. This gives 121 × 121
+   map points and leaves the plane at 17 × 6.
+2. **Dynamic library** builds QSEIS2025 stress kernels and travel-time
+   tables. For TauP use a JDK with `java` and `javac` on PATH. Without a
+   JDK, pygrnwang can use ObsPy.
+3. **Dynamic** reads the library and computes all 1,024 samples per
+   receiver. To calculate just the dynamic history, run steps 2 and 3.
+
+The commands above request four workers. Adjust `--processes` to available CPU and
+memory. QSEIS2025 budgets about 1.4 GiB per worker, in addition to Python
+and system memory. Allow several GB of disk space for binary libraries,
+temporary text and results. In the historical 12-worker run the stages
+took about 7 minutes, 2 hours and 26 seconds, respectively.
+
+Check the requested stages in `runs/wenchuan/run.json` for
+`"status": "complete"`. An interrupted run can resume with the same
+commands and unchanged inputs. Completed stages are skipped. Use a fresh
+directory after changing the solver, inputs or grid. The `--force-stage`
+option can replace existing results.
+
+## Read and check the files
+
+All paths in this table are relative to `runs/wenchuan/results/`. The
+CSV files have no header. Stress is in Pa.
+
+| File | Expected contents |
+|---|---|
+| `static/cfs_static_plane5.csv` | Final static ΔCFS, 102 values |
+| `static/time/<cut_stf>/cfs_static_plane5.csv` | Quasi-static snapshots for cutoffs 0, 2, …, 78 |
+| `dynamic/cfs_dynamic_plane5.csv` | 102 receiver rows × 1,024 time samples |
+| `dynamic/stress_ned_dynamic_plane5.csv` | Six consecutive rows per receiver in NN, NE, ND, EE, ED, DD order |
+| `static_layer/cfs_static_dep_15.00.csv`, `static_half/cfs_static_dep_15.00.csv` | Layered and half-space maps, 361,201 values each at 0.01° spacing, longitude varying fastest |
+| `stress_tensor_dep_15.00.npy` in each map directory | One row of six stress components per receiver |
+
+After all three stages, run this in Python from the same repository root.
+It prints the dynamic range in MPa, then the number of cells exceeding
++1 MPa in the lower half of the receiver plane at each time in seconds.
+The plot shows the 22 s snapshot in an interactive Python session.
+
+```python
+from pathlib import Path
+import numpy as np
+
+out = Path("runs/wenchuan/results")
+static = np.loadtxt(out / "static/cfs_static_plane5.csv", delimiter=",")
+dyn = np.loadtxt(out / "dynamic/cfs_dynamic_plane5.csv", delimiter=",")
+assert static.shape == (102,) and dyn.shape == (102, 1024)
+assert np.isfinite(static).all() and np.isfinite(dyn).all()
+print(dyn.min() / 1e6, dyn.max() / 1e6)
+for t in (16, 18, 20, 22, 24, 26, 28):
+    grid = dyn[:, 2 * t].reshape(17, 6).T
+    print(t, np.count_nonzero(grid[3:] > 1e6))
+
+import matplotlib.pyplot as plt
+
+grid_22s = dyn[:, 44].reshape(17, 6).T / 1e6
+plt.imshow(grid_22s, origin="upper", extent=(0, 85, 30, 0),
+           cmap="seismic", vmin=-1, vmax=1, interpolation="nearest")
+plt.xlabel("Along strike (km)")
+plt.ylabel("Down dip (km)")
+plt.colorbar(label="CFS change (MPa)")
+plt.show()
+```
+
+Expect about −2.97 to +26.42 MPa and counts of **0, 0, 4, 25, 27, 31,
+32** out of 51 cells for the supplied model. If the high-stress region
+appears at the top, check the reshape order. Each group of six rows runs
+down dip, starting at the top. If the range is a million times too large,
+check the conversion from Pa to MPa. See [validation](../validation.md)
+for additional checks.
 
 ## Input model
+
+The full five-plane finite-fault model has a scalar moment of
+1.04 × 10²¹ N m (Mw 7.95). The plots and historical ranges below come
+from the DynCFS 3.0.0 and pygrnwang 3.0.0 run.
 
 ![Wenchuan finite-fault model: slip on each plane and moment-rate function](../_static/cases/wenchuan-source.png)
 
 Planes 1–4 lie end to end along strike and share the same depth range.
 The top panel shows them from the northeast end of plane 1, with
 distance measured down dip from the top edge. Plane 5 is a separate,
-shallower fault. The moment-rate function combines all five planes;
-plane 4 dominates the main pulse between about 16 and 28 s.
+shallower fault. The moment-rate function combines all five planes.
+Plane 4 dominates the main pulse between about 16 and 28 s.
 
 | Plane | Patches (strike × dip) | Patch size | Strike | Dip | Peak slip |
 |---|---|---|---|---|---|
@@ -39,23 +124,29 @@ The Earth model is `input/model.nd`.
 
 | Setting | Value |
 |---|---|
-| Source | Plane 4 only; patches with slip below 1 m are ignored (`slip_thresh = 1`) |
+| Source | Plane 4 only. Patches with slip below 1 m are ignored (`slip_thresh = 1`) |
 | Receiver | Plane 5, 17 × 6 cells, mechanism of each cell from `obs_plane5.csv` |
 | Friction / Skempton coefficient | 0.4 / 0 |
 | Static library | Source depths 1–31 km (2 km), distances 0–800 km (2 km) |
-| Dynamic library (QSEIS2025) | Source depths 1–31 km and receiver depths 0–32 km (2 km); distances 2–1000 km (2 km) |
-| Time sampling | STF and CFS at 0.5 s; 1024 samples (0–511.5 s) |
+| Dynamic grid in the INI (QSEIS2025) | Source depths 1–31 km and receiver depths 0–32 km (2 km), distances 2–1000 km (2 km) |
+| Time sampling | STF and CFS at 0.5 s, 1,024 CFS samples (0–511.5 s) |
 
-Quasi-static CFS at time *t* uses the slip accumulated up to *t*: it keeps
-the first `cut_stf = 2t` STF samples (`cut_stf = 0` means the final slip).
+For this geometry the runner selects 12 source depths, 9 receiver depths
+and two groups of 100 distances from 2 to 400 km, for 216 QSEIS2025 jobs.
+It preserves the original distance spacing. If a source and receiver
+are closer than 2 km horizontally, the dynamic reader uses the first
+distance node. Check the near-fault grid before interpreting local extrema.
+
+Quasi-static CFS at positive integer time *t* in seconds uses the
+first `cut_stf = 2t` STF samples (`cut_stf = 0` means the final slip).
 Dynamic CFS includes the transient seismic waves.
 
 ![Quasi-static CFS, dynamic CFS and receiver-plane slip rate on plane 5, 16–28 s](../_static/cases/wenchuan-plane-rerun.png)
 
-Each row is one time between 16 and 28 s. The two CFS columns share the
+Each row shows one time between 16 and 28 s. The two CFS columns share the
 −1 to +1 MPa scale with 0.1 MPa bins. The right column shows the slip rate
-of plane 5 from its own input source time function. Plane 5 is not a
-source in this calculation; the column shows when that fault slipped.
+of plane 5 from its own input source time function. Use it to compare
+the timing of slip on plane 5 with the loading from plane 4. Only plane 4 contributes to the two CFS columns.
 
 Dynamic CFS rises faster than quasi-static CFS. On the lower half of
 plane 5 (more than 15 km down dip), dynamic CFS exceeds +1 MPa on about
@@ -70,7 +161,7 @@ series.
 | Setting | Value |
 |---|---|
 | Sources | Planes 1–5 (984 patches), `slip_thresh = 1` |
-| Receivers | 15 km depth; latitude 28.5–34.5°, longitude 101–107°, 0.01° spacing (601 × 601 points) |
+| Receivers | 15 km depth, latitude 28.5–34.5°, longitude 101–107°, 0.01° spacing (601 × 601 points) |
 | Receiver mechanism | Strike 223°, dip 47°, rake 131° |
 | Friction / Skempton coefficient | 0.4 / 0 |
 | Static libraries | Source depths 0–30 km (1 km), distances 0–1000 km (1 km), receiver depth 15 km |
@@ -78,79 +169,27 @@ series.
 
 ![Static CFS at 15 km in a half-space and a layered model, and their difference](../_static/cases/wenchuan-static-rerun.png)
 
-All three panels use ±0.25 MPa; stronger values are saturated. The black
+All three panels use ±0.25 MPa. Stronger values are saturated. The black
 line marks where the source planes cross 15 km depth. The half-space and
 layered maps show the same pattern of positive and negative lobes. Their
-difference is concentrated next to the fault: more than 25 km from the
+difference is concentrated next to the fault. More than 25 km from the
 nearest source patch it stays below 0.04 MPa, and beyond 100 km below
 0.015 MPa. Map CFS ranges from −768.5 to 352.5 MPa in the half-space and
 from −781.6 to 332.1 MPa in the layered model. These extremes lie within
 about 1 km of a source patch.
 
-## Run the example
+## Adapt the example
 
-The documentation runner copies the inputs, sets absolute paths in a copy
-of the INI and writes everything to `docs/_build/cases/wenchuan/`. Run it
-from the repository root:
+For the plane history, use `source_inds = [4]`, `obs_inds = [5]` and
+`optimal_type = 0`. For the maps, select all five sources and set
+`source_shapes = [[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]`. Use
+separate libraries for the two elastic models. The runner handles these
+changes and writes `library_selection.json` for the dynamic grid. Check this
+file before reusing a library, as the selected nodes can cover less than
+the ranges in the INI.
 
-```powershell
-conda run -n pygrnwang python docs/examples/run_case_studies.py --case wenchuan
-conda run -n pygrnwang python docs/examples/plot_case_inputs.py
-conda run -n pygrnwang python docs/examples/plot_case_studies.py --figure wenchuan-plane
-conda run -n pygrnwang python docs/examples/plot_case_studies.py --figure wenchuan-static
-```
-
-The calculation needs EDGRN2, EDCMP2, QSEIS2025 and Java/TauP. The runner
-has three stages: `--stage static`, `--stage dynamic-library` and
-`--stage dynamic`. A completed stage is skipped; add `--force-stage` to
-repeat it. Use a new `--output-dir` after changing inputs or grid spacing.
-With 12 worker processes, the stages took about 7 min, 2 h and 30 s.
-The runner builds only the library depths and distance groups that the
-receivers query, so its libraries are smaller than the INI ranges.
-
-The original scripts can also be run directly. First replace the
-`/e/dyncfs_data/` paths in `wenchuan.ini`.
-
-| Script | Purpose |
-|---|---|
-| `compute_cfs_static_along_time.py` | Static library and quasi-static CFS on plane 5 for `cut_stf = 0, 2, …, 78` |
-| `compute_dynamic_cfs.py` | Dynamic library and dynamic CFS on plane 5 |
-| `compute_static_cfs_fix_depth.py` | Layered static map at 15 km |
-| `compute_cfs_static_half_space_fix_depth.py` | Half-space static map at 15 km |
-| `plot_plane5_compare_2d.py`, `plot_compare_static_cfs_fix_dep.py` | Plot the two calculations |
-| `plot_slip_3d_wenchuan.py` | 3D slip view; also reads `stf.npy`, which is not included |
-| `create_coulomb3.py` | Export the sources to a Coulomb 3 input file |
-
-Before running the original map scripts, note:
-
-- `wenchuan.ini` selects source plane 4. The map scripts switch to planes
-  1–5 in code.
-- The map scripts set the grid spacing to 0.05°, while the INI uses 0.01°.
-  The figures above use 0.01°.
-- `source_shapes` in the map scripts has one extra level of nesting.
-  Write it as `[[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]`.
-- `create_static_lib` is commented out in the layered map script, and the
-  half-space script never builds a library. Build a library with matching
-  `layered`, `lam` and `mu` settings before computing.
-- The half-space script reads its INI from an absolute path; change it
-  to your copy of `wenchuan.ini`.
-- The full map has 361 201 receivers. Start with a coarser grid when
-  testing.
-
-`create_coulomb3.py` converts the selected geometry for Coulomb 3.
-It writes the input file but does not run Coulomb 3.
-
-## Output files
-
-Under `docs/_build/cases/wenchuan/results/`:
-
-| Path | Content |
-|---|---|
-| `static/cfs_static_plane5.csv` | Final static CFS on the 102 cells of plane 5 (Pa) |
-| `static/time/<cut_stf>/cfs_static_plane5.csv` | Quasi-static CFS for each STF cutoff |
-| `dynamic/cfs_dynamic_plane5.csv` | Dynamic CFS, 102 rows × 1024 samples (Pa) |
-| `static_layer/`, `static_half/` | Maps at 15 km: `cfs_static_dep_15.00.csv` and the stress tensor `stress_tensor_dep_15.00.npy` |
-
-Each map CSV has one value per grid point, with longitude varying fastest.
-`run.json` records input hashes, program versions, stage timings and
-result statistics.
+The original scripts in `examples/wenchuan/` assume local paths and
+some expect existing libraries. For example, the map scripts set 0.05°
+spacing. To reproduce the 0.01° maps above, use the commands on this page.
+For your own inputs see [configuration](../configuration.md) and
+[output conventions](../guides/outputs.md).

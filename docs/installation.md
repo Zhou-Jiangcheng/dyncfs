@@ -1,57 +1,66 @@
 # Installation
 
-## Package and numerical dependencies
+DynCFS 3.1.0 needs Python 3.9 or later, pygrnwang 3.1.0 or later and Matplotlib 3.9.2 or later. The numerical solvers come from pygrnwang. For the tutorials, use the source checkout containing `docs/examples/quickstart.py` and `examples/wenchuan/input/model.nd`.
 
-The local metadata declares Python **3.9+**, `pygrnwang>=3.0.0` and `matplotlib>=3.9.2`. NumPy, SciPy, pandas, ObsPy and tqdm are used through the numerical dependency stack. The GIF helper additionally imports `imageio`, which DynCFS does not declare; install it separately for that helper.
+## Install both packages from source
+
+Start in a short, writable directory without spaces, such as `C:/work`. With existing checkouts, start in their parent directory, skip the two clone commands and check that the source versions match the manual. Use a new environment to keep existing numerical projects intact.
 
 ```bash
-python -m pip install dyncfs
-python -c "import dyncfs; print(dyncfs.__version__)"
-dyncfs --help
+conda create -n cfs -c conda-forge python=3.12 numpy scipy pandas obspy tqdm matplotlib pip
+conda activate cfs
 ```
 
-Import and CLI help do not exercise the solvers. Use the [quickstart](quickstart.md) for a complete static calculation.
+Install a Fortran compiler in this environment. On **Windows**, the following Conda build includes the linker files used by the [backend tutorials](https://zhou-jiangcheng.github.io/pygrnwang/installation.html).
 
-Native executables come from **pygrnwang**. A matching wheel can avoid compilation; a source build requires a working Fortran toolchain. Wheel availability depends on the release, platform and Python version.
+```powershell
+conda install -c conda-forge "gfortran=15.2.0=hf1b5d6d_19"
+```
 
-## Work from source
-
-Use a compatible pygrnwang 3.x checkout alongside DynCFS. From the directory containing both repositories:
+On **Linux or macOS** use the compiler for your platform.
 
 ```bash
-conda create -n cfs -c conda-forge python=3.12 numpy scipy pandas obspy tqdm matplotlib
-conda activate cfs
 conda install -c conda-forge gfortran
+```
+
+Build the backend first and stay in the same terminal.
+
+```bash
+gfortran --version
+git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
+git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
+git -C pygrnwang rev-parse --short HEAD
 python -m pip install -e ./pygrnwang
 python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-Obtain missing checkouts from the [DynCFS repository](https://github.com/Zhou-Jiangcheng/dyncfs) and [pygrnwang repository](https://github.com/Zhou-Jiangcheng/pygrnwang).
+The [reference calculation](validation.md) used pygrnwang commit `0e2682f`. The Git command above identifies the revision even when two checkouts report the same package version.
 
-Follow the installation instructions in the matching pygrnwang checkout for compiler details. Its build hooks supply the executables. The current DynCFS setup hook itself creates an executable directory and checks for Java; it does not compile the solvers.
+For bulk creation on Linux and macOS, use this editable installation of pygrnwang. The bulk runners look for `.bin` executables in the environment's `bin` directory. A standard backend wheel can leave those executables inside the package.
 
-Use **absolute paths** for calculation inputs and outputs. Native solvers can change the working directory. Short paths without spaces avoid historical native filename limits; the bundled INI comments recommend fewer than 80 characters for input/output roots.
+## Install a released version
 
-## Windows and Conda
+When both releases are available on your index, run the following in an activated environment. A matching pygrnwang wheel avoids local compilation. If pip selects a source archive it needs `gfortran`. If the index offers only a 3.0.x release, follow the source installation above.
 
-Keep the environment activated while running numerical code. For automation:
-
-```powershell
-conda run -n cfs python docs/examples/quickstart.py
-conda run -n cfs python -m dyncfs.main --help
+```bash
+python -m pip install --upgrade "dyncfs>=3.1.0" "pygrnwang>=3.1.0"
 ```
 
-Do not call an inactive Conda environment's `python.exe` directly. Activation supplies numerical-library and compiler DLL directories.
+Use `python -m pip install imageio` if you want to use the optional GIF helper. Local parallel calculations use Python multiprocessing. MPI is optional.
 
-Check that `edgrn2.exe`, `edcmp2.exe` and the required dynamic solver are available in the active environment. On Unix, the companion bulk runners use `.bin` names. If a wheel imports but bulk creation cannot find a solver, inspect pygrnwang's executable layout and use its documented editable installation.
+## Verify the active environment
 
-## Travel times and parallel execution
+To check a wheel, run these commands outside both repositories. The quickstart script loads DynCFS directly from its source checkout.
 
-The companion pygrnwang 3.0 source uses Java subprocesses when the JDK and TauP JAR are available, with an ObsPy fallback for general travel-time queries. Keep both `java` and `javac` on PATH if choosing that backend.
+```bash
+python -m pip check
+python -c "import dyncfs, pygrnwang; print(dyncfs.__version__, pygrnwang.__version__)"
+python -m dyncfs.main --help
+```
 
-DynCFS's high-level dynamic execution uses local multiprocessing. Its CLI has no multi-node MPI option; `mpi4py` is not required for this workflow.
+For these examples, both reported versions should be 3.1.0 or later. Help should list `--create-static-lib` and `--compute-dynamic-cfs`. Run the [quickstart](quickstart.md) to exercise the native solvers.
 
-## Build only the documentation
+On Windows, activate the environment each time you open a terminal. For a non-interactive job replace `python` with `conda run -n cfs python`. The activated environment supplies the numerical DLL search paths.
 
-The HTML build needs no installed numerical package. It checks API signatures by parsing local source without importing it. See [development](development.md) for build and preview commands.
+For Java travel times, install a JDK and check both `java -version` and `javac -version` before starting Python. General travel-time queries can use ObsPy if the JDK or TauP JAR is unavailable. If the command imports another checkout or a solver fails, [check the environment](development.md).

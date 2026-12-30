@@ -1,17 +1,69 @@
 # Dynamic calculations
 
+## Compute three stress histories
+
+Run both commands from the repository root with the [solver environment](../installation.md)
+active. Use a new output directory. The first command prepares the same
+source and receivers as the static quickstart. The second builds the
+QSEIS2025 library and computes the dynamic response on observation plane 1.
+
+```console
+python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
+```
+
+Run the next command only after preparation creates a new `quickstart.ini`. If preparation fails, choose a new directory to avoid overwriting earlier results.
+
+```console
+python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
+```
+
+The source is 10 km deep. The receivers are 5 km deep at epicentral
+distances of 30, 60 and 90 km. The STF and output intervals are both
+0.5 s. With `time_reduction_velo=0`, samples 0–255 span 0–127.5 s
+from the source origin. This small library uses a coarse 10 km distance
+step. Refine the grid before interpreting amplitudes in a physical model.
+
+Read these files from the same working directory. The tensor CSV has
+six rows per receiver. The projected stress files have one row per receiver.
+
+```python
+from pathlib import Path
+import numpy as np
+
+folder = Path("runs/dynamic/results/dynamic")
+def read(name):
+    return np.loadtxt(folder / f"{name}_dynamic_plane1.csv", delimiter=",", ndmin=2)
+
+tensor, normal, shear, cfs = map(read, ["stress_ned", "normal_stress", "shear_stress", "cfs"])
+assert tensor.shape == (18, 256) and np.isfinite(tensor).all()
+assert cfs.shape == normal.shape == shear.shape == (3, 256)
+assert np.isfinite(cfs).all() and np.all(np.max(np.abs(cfs), axis=1) > 0)
+np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-8)
+print("Peak absolute CFS (Pa)", np.max(np.abs(cfs), axis=1))
+```
+
+A reference run gave peak absolute values of about 1,345, 808 and 833 Pa
+in distance order. Use these to check the order of magnitude.
+This check uses `B_pore=0` and `mu_f=0.4`. A small value at the first
+sample is expected after baseline removal. Inspect the full time series
+before deciding that a receiver is silent.
+
 ## Select the backend
 
 | Setting | Backend | Stress output selection |
 |---|---|---|
 | `use_spherical=False` | QSEIS2025, layered model | `[0,0,0,1,0]` |
-| `use_spherical=True` | QSSP2020, spherical model | 11 entries, index 5 set to 1 |
+| `use_spherical=True` | QSSP2020, spherical model | `[0,0,0,0,0,1,0,0,0,0,0]` |
 
 `default_config=True` chooses the matching list. For custom settings,
 keep this output enabled. QSEIS06 is not used by the current DynCFS
 dispatcher. Old Green's-function libraries are not automatically migrated.
 
-## Build and synthesize
+## Build and synthesize from Python
+
+For your own `case.ini`, save the script beside the INI as `dynamic_fault.py`
+and run `python dynamic_fault.py` from that folder. Use absolute input and
+output paths. Choose `path_output` before starting so existing results are safe.
 
 ```python
 from pathlib import Path
@@ -32,12 +84,25 @@ and, if enabled, calculates the fixed-depth grid.
 
 Both builders convert native tables to binary and request removal of
 converted text tables. QSSP creation also requests spectrum calculation.
-Retain metadata and model files with the library.
+Retain `green_lib_info.json`, model files and travel-time tables in
+`grn_d/qseis/` or `grn_d/qssp/` with the binary data. Check both the
+sample count and interval against your INI when reusing a library.
 
-Synthesis resamples each source STF, normalizes it to seismic moment,
-queries the selected stress Green's functions, subtracts the pre-P mean,
-convolves, sums and converts ENU to NED. The resulting tensor has shape
-`(sampling_num, 6)` for one receiver.
+Synthesis skips zero-moment patches and checks for a zero STF integral
+before and after resampling. For each active patch, it removes the pre-P
+mean at each contributing Green's function node using that node's P time,
+then interpolates the corrected traces. It convolves the result with the
+moment-normalized STF, sums the sources and converts ENU to NED.
+The resulting tensor has shape `(sampling_num, 6)` for one receiver.
+
+For a negative QSSP `time_reduction`, the builder reserves the pre-origin
+samples in both the native output and the spectral window. The reader
+discards the shift padding and returns the requested post-origin length.
+For example, 64 samples at 1 s starting at the origin require 84 native
+samples when QSSP starts at −20 s. For a fractional shift, the builder
+rounds the extra sample count up to cover the last requested time. Rebuild older short libraries in a new
+output directory. The high-level workflows check the available length
+before writing per-point results.
 
 ## Fixed-depth receivers
 
@@ -49,8 +114,10 @@ overrides. For the parallel function, put those settings in the configuration.
 
 For modes 0/1, the receiver mechanism comes from the function argument,
 then `receiver_mechanism` in `[fixed_obs_depth]`, and otherwise from the
-summed source moment tensor. Set it in the INI or pass it through Python
-when the source average is not the intended receiver.
+summed source moment tensor. Set it explicitly to model a particular fault.
+The [Ludian example](../cases/ludian.md) uses mode 2 at 5 km. Its
+`results/dynamic/cfs_oop_dynamic_dep_5.00.csv` contains 1,681 rows
+and 1,024 columns. Longitude varies fastest.
 
 ## Static zero-frequency correction
 
@@ -74,11 +141,16 @@ The loader warns, but still requires the static file.
 Select a justified slowness bound in custom settings or assign
 `config.max_slowness` after parsing.
 
-The correction interval is derived from earliest P time, maximum
-source–receiver distance, source duration and STF length, then clipped to
-the output window. Correction requires at least two interval samples.
-It differentiates stress, corrects the stress-rate integral toward the
-static tensor and integrates back.
+The correction differentiates stress, adjusts the stress-rate integral
+toward the static tensor and integrates back.
+The correction interval starts at the earliest contributing P arrival.
+Its end accounts for the greater of the latest available P or S arrival
+and the slowness bound times the source–receiver distance, including the
+depth difference. It also includes 1.5 wavelet durations and the span
+through the last nonzero STF sample. The interval is clipped to the output
+window. Correction requires at least two samples. A missing P arrival
+leaves that node's baseline unchanged and raises a warning. Tail and
+zero-frequency processing are then skipped for the affected receiver.
 
 Without a static tensor, a finite slowness bound may replace the late tail
 with a post-cutoff mean. Inspect the final time series and provide enough
@@ -91,6 +163,6 @@ settings for your geometry. Check for aliasing, a sufficient time window,
 finite stress tensors and stable baselines. A static match after explicit
 correction is not independent evidence of dynamic accuracy.
 
-The local documentation validation exercises the static tutorial.
-These dynamic recipes describe the current code and have not been
-claimed as new end-to-end dynamic validation.
+Use the [output guide](outputs.md) to reconstruct tensor histories.
+For a larger test, compare the receiver counts and times in the
+[Wenchuan](../cases/wenchuan.md) and [Ludian](../cases/ludian.md) examples.

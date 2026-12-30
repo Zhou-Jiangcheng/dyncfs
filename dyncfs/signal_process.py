@@ -25,7 +25,8 @@ def correct_zero_frequency(data, srate, A0, f_c, tc1, tc2, ratio_interp=0):
         return data.copy()
     data = data[tc1:tc2].copy()
     N_win = len(data)
-    data[0] = 0
+    # The first sample can contain the entire P arrival of a step in stress.
+    # Preserve its rate contribution when correcting the low frequencies.
     data[-1] = 0
     # data = taper(data)
     if ratio_interp > 0:
@@ -75,7 +76,9 @@ def correct_zero_frequency(data, srate, A0, f_c, tc1, tc2, ratio_interp=0):
         u_correct = u_correct[:N_win]
     else:
         u_correct = np.concatenate([u_correct, np.zeros(N_win - len(u_correct))])
-    # u_correct = u_correct - u_correct[0]
-    # u_correct = taper(u_correct, taper_len)
+    if ratio_interp > 0:
+        # Resampling a finite window can change its DC bin. Restore the
+        # requested integral on the output grid without changing other bins.
+        u_correct += (A0 * srate - np.sum(u_correct)) / N_win
     u_correct = np.concatenate([np.zeros(tc1), u_correct, np.zeros(N_data - tc2)])
     return u_correct

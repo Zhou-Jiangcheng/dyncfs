@@ -7,8 +7,8 @@ import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib import cm
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from matplotlib.colors import Normalize
 
+from ._plot_utils import cfs_norm, plane_lengths
 from .utils import reshape_sub_faults
 from pygrnwang.geo import convert_sub_faults_geo2ned
 
@@ -50,12 +50,11 @@ def plot_staic_coulomb_stress_3d(
         ).to_numpy()
         sub_faults = obs_plane[:, :3]
         sub_fms = obs_plane[:, 3:6]
-        sub_lengths = np.concatenate(
+        sub_lengths = np.column_stack(
             [
-                np.ones((len(obs_plane), 1)) * sub_length_strike,
-                np.ones((len(obs_plane), 1)) * sub_length_dip,
-            ],
-            axis=1,
+                plane_lengths(lengths, ind_obs, len(obs_inds), len(obs_plane))
+                for lengths in (sub_length_strike, sub_length_dip)
+            ]
         )
         if ref is None:
             ref = sub_faults[0].tolist()
@@ -96,9 +95,8 @@ def plot_staic_coulomb_stress_3d(
             max_stress_abs = np.max(np.abs(sub_stress))
     if color_saturation is None:
         color_saturation = max_stress_abs
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     plt.ioff()
     fig, ax = plt.subplots(
@@ -141,8 +139,7 @@ def plot_staic_coulomb_stress_3d(
         bbox_to_anchor=(0.15, -0.05, 1, 1),
         bbox_transform=ax.transAxes,
     )
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
+    m = cm.ScalarMappable(norm=norm, cmap=cmap)
     cbar = fig.colorbar(m, cax=cax)
     cbar.set_label("Coulomb Failure Stress Change (MPa)")
     ax.set_box_aspect([1.0, 1.0, 0.2])  # type: ignore

@@ -1,46 +1,42 @@
-# Coulomb stress, from rupture to receiver
+# Coulomb stress from a finite rupture
 
 ```{raw} html
 <p class="hero-kicker">DynCFS · computational seismology</p>
-<p class="hero-copy">Compute static and dynamic Coulomb failure stress changes from finite-fault models, with explicit source, receiver, time and stress conventions.</p>
+<p class="hero-copy">Compute how a rupture changes normal stress, shear stress and Coulomb failure stress (ΔCFS) on another fault or at a chosen depth.</p>
 ```
 
 ::::{grid} 1 1 3 3
 :gutter: 3
 
-:::{grid-item-card} Run a small calculation
+:::{grid-item-card} Run a first calculation
 :link: quickstart
 :link-type: doc
 
-Prepare one source patch and three receivers, build a static library and plot CFS.
+Calculate static and dynamic stress at three receivers and check the values in pascals.
 :::
 
-:::{grid-item-card} Configure your model
-:link: configuration
+:::{grid-item-card} Prepare a rupture model
+:link: input-files
 :link-type: doc
 
-Understand the INI sections, receiver modes, library coverage and dynamic backends.
+Set patch geometry, slip, seismic moment and the sampling of each source time function.
 :::
 
-:::{grid-item-card} 中文入门
-:link: zh/index
+:::{grid-item-card} Read a time series
+:link: guides/outputs
 :link-type: doc
 
-安装程序、运行小算例，并核对应力单位和结果目录。
+Find the receiver row, tensor component and time corresponding to a CSV entry.
 :::
 ::::
 
-## A complete workflow
+## Choose a calculation
 
-1. **Describe the rupture.** Supply patch geometry, slip, seismic moment and source time functions.
-2. **Define the receivers.** Use observation faults or a geographic grid at a fixed depth.
-3. **Build a library.** Match the Earth model, depth and distance coverage to the calculation.
-4. **Resolve the stress.** Use a fixed mechanism, an optimized rake, or optimally oriented planes.
-5. **Inspect the result.** Check tensor components, units, sampling and static–dynamic consistency.
+- For a final static change, use [EDGRN2 and EDCMP2](guides/static.md). Static stress depends on patch area and slip.
+- For a time history, use [QSEIS2025 or QSSP2020](guides/dynamic.md). Dynamic stress depends on moment and the source time function. Check the [time and stress conventions](conventions.md) before comparing the two calculations.
+- For a receiver fault with known mechanisms, follow the [Wenchuan example](cases/wenchuan.md). For a regional map at one depth, use the [Ludian example](cases/ludian.md).
 
-DynCFS calls [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang) for Green's-function preparation and synthesis. The current source uses **EDGRN2/EDCMP2** for static stress, **QSEIS2025** for layered dynamic calculations and **QSSP2020** for spherical dynamic calculations.
-
-These pages describe the **3.0.0** source tree on the `main` branch. Python support is declared as 3.9 or newer; the documentation build uses Python 3.12. Read the [scientific conventions](conventions.md) before interpreting stress signs or comparing outputs.
+Reusing an existing library? Check the [version changes](changelog.md) before starting a long calculation.
 
 ```{toctree}
 :maxdepth: 2
@@ -48,7 +44,6 @@ These pages describe the **3.0.0** source tree on the `main` branch. Python supp
 
 installation
 quickstart
-zh/index
 ```
 
 ```{toctree}
@@ -72,10 +67,11 @@ cases/ludian
 
 ```{toctree}
 :maxdepth: 2
-:caption: Reference and development
+:caption: Reference
 
 api/index
 validation
+changelog
 development
 references
 ```

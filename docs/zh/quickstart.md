@@ -1,82 +1,92 @@
-# 快速开始：静态 CFS 小算例
+# 第一次计算静态与动态应力
 
-这个算例包含一个 **1 km × 1 km、滑动量 1 m** 的源子断层，以及距离
-**30、60、90 km** 的三个接收点。源深度 10 km，接收深度 5 km；
-源与接收机制均为走向 30°、倾角 45°、滑动角 90°。
-摩擦系数为 0.4，`B_pore=0`。
+激活[计算环境](installation.md)，进入 **DynCFS 仓库根目录**，确认能看到 `pyproject.toml`、`examples/` 和 `docs/`。以下命令和 Python 代码都从这里运行。每次计算使用新目录，准备脚本会拒绝向非空目录写入。
 
-模型取自仓库中的 `examples/wenchuan/input/model.nd`，
-静态建库使用前 24 个数值行。这是安装和计算流程示例，
-不代表汶川地震重现，也没有完成网格收敛分析。
-
-## 1. 运行
-
-在仓库根目录、已激活的计算环境中执行：
+## 1. 计算静态应力
 
 ```bash
-python docs/examples/quickstart.py
+python docs/examples/quickstart.py --output-dir runs/static
 ```
 
-Windows 非交互执行方式：
+一个 1 km × 1 km 的子断层位于 10 km 深度，滑动量为 1 m，走向、倾角和滑动角分别为 30°、45° 和 90°。三个接收点位于震源正东方，震中距分别为 30、60 和 90 km，深度均为 5 km，接收面机制与震源相同。
 
-```powershell
-conda run -n cfs python docs/examples/quickstart.py
-```
+脚本复制汶川算例中的地球模型，把绝对路径写入 `runs/static/quickstart.ini`，再调用 EDGRN2 和 EDCMP2 建库并计算应力。源深度取 10 和 11 km，接收深度取 5 km，距离从 1 到 121 km，间隔 10 km。EDGRN2 需要至少两个源深度。
 
-脚本自动准备 CSV、复制模型、写入绝对路径 INI，然后建立 EDGRN/EDCMP
-静态库，计算 CFS 并绘图。所有输出位于 `docs/_build/quickstart/`。
-
-输出目录必须是新目录或空目录。重复运行时可指定：
-
-```bash
-python docs/examples/quickstart.py --output-dir docs/_build/quickstart-repeat
-```
-
-建库深度为 10、11 km，接收深度为 5 km，距离范围 1–121 km、
-间隔 10 km。EDGRN 至少需要两个源深度，查询点应位于库的覆盖范围内。
-
-## 2. 查看结果
-
-| 路径，相对于输出目录 | 内容 |
+| `runs/static/` 下的文件 | 检查内容 |
 |---|---|
-| `quickstart.ini` | 生成的完整配置 |
-| `input/` | 输入 CSV 和模型 |
-| `grn_s/` | 静态格林函数库 |
-| `results/static/stress_tensor_plane1.npy` | 形状 `(3,6)` 的 NED 应力张量，单位 Pa |
-| `results/static/cfs_static_plane1.csv` | 三个接收点的 CFS，单位 Pa |
-| `static_cfs.png` | 法向、剪切和库仑应力图，显示单位 kPa |
-| `summary.json` | 环境、运行时间和检查结果 |
+| `input/source_plane1.csv`、`input/obs_plane1.csv`、`input/model.nd` | 一个子断层、三个接收点和分层模型 |
+| `grn_s/green_lib_info.json` | 建库范围与模型 |
+| `results/static/stress_tensor_plane1.npy` | 3 行，每行 6 个 NED 应力分量，单位 Pa |
+| `results/static/cfs_static_plane1.csv` | 3 行，每个接收点一个 ΔCFS，单位 Pa |
+| `static_cfs.png`、`summary.json` | 应力图使用 kPa，数值摘要使用 Pa |
+
+## 2. 核对应力正负号和单位
+
+本例 `mu_f=0.4`，`B_pore=0`，法向应力以张性为正。三个接收点的 ΔCFS 应接近 **−43.84、−13.18、−4.40 Pa**。可用以下代码从法向和剪应力独立复核。
+
+```python
+from pathlib import Path
+import numpy as np
+
+out = Path("runs/static/results/static")
+tensor = np.load(out / "stress_tensor_plane1.npy")
+normal, shear, cfs = [
+    np.loadtxt(out / f"{name}_static_plane1.csv", delimiter=",", ndmin=1)
+    for name in ("normal_stress", "shear_stress", "cfs")
+]
+assert tensor.shape == (3, 6) and cfs.shape == (3,)
+assert np.isfinite(tensor).all() and np.isfinite(cfs).all() and np.any(cfs)
+np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-8)
+print(cfs, "Pa")
+```
 
 ```{figure} ../_static/quickstart.png
-:alt: 小型静态算例在三个距离处的法向、剪切和库仑应力变化。
+:alt: 震中距 30、60 和 90 km 处的法向应力、剪应力和库仑应力变化。
 :width: 100%
 
-本地实际计算生成的图。正的法向应力表示张性变化。
+图中的数值为文件中 Pa 数值的千分之一。负 ΔCFS 表示在给定接收面机制下，应力变化抑制破裂。
 ```
 
-脚本检查数组形状、有限且非零的数值，以及
-`CFS = 剪切应力 + 0.4 × 法向应力`。
-实际运行环境和结果列在[验证记录](../validation.md)。
+## 3. 计算动态应力时程
 
-## 3. 使用命令行接口
-
-只准备输入，然后用 CLI 计算：
+在**新目录**中使用相同的震源和接收点。第一条命令中的 `--prepare-only` 只准备输入和配置文件，第二条命令调用 QSEIS2025 建库并计算三个接收点的时程。
 
 ```bash
-python docs/examples/quickstart.py --prepare-only --output-dir docs/_build/prepared
-python -m dyncfs.main --config docs/_build/prepared/quickstart.ini --create-static-lib --compute-static-cfs
+python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
 ```
 
-CLI 写出数值结果，图和汇总文件由完整算例脚本生成。
-完整脚本及 INI 直接包含在[英文快速开始](../quickstart.md)中，
-中英文说明共用同一个可执行示例。
+确认准备命令成功并生成新的 `quickstart.ini` 后再运行下条命令。若准备失败，请更换目录，避免用旧配置覆盖已有结果。
 
-## 4. 扩展到实际任务
+```bash
+python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
+```
 
-更换源断层、接收断层和模型后，重新检查格林函数库的深度与距离覆盖。
-动态计算还需要合理的 STF、采样和时间窗。
+```python
+from pathlib import Path
+import numpy as np
 
-静态使用面积、滑动量与刚度，动态使用给定地震矩；
-比较二者前应保证震源归一化一致。
-启用零频校正还需要匹配的静态应力张量和有限的
-`max_slowness`。参见[动态计算指南](../guides/dynamic.md)。
+out = Path("runs/dynamic/results/dynamic")
+cfs = np.loadtxt(out / "cfs_dynamic_plane1.csv", delimiter=",")
+stress = np.loadtxt(out / "stress_ned_dynamic_plane1.csv", delimiter=",")
+assert cfs.shape == (3, 256) and stress.shape == (18, 256)
+assert np.isfinite(cfs).all() and np.isfinite(stress).all()
+peaks = np.abs(cfs).max(axis=1)
+assert np.all(peaks > 0)
+print(peaks, "Pa")
+print(cfs[1, 40], "Pa at 60 km, 20 s")
+```
+
+每条时程有 256 个采样点，间隔 0.5 s，覆盖 0–127.5 s。三个接收点的 ΔCFS 绝对峰值约为 **1,345、808 和 833 Pa**。应力张量文件中每个点占连续 6 行，依次为 NN、NE、ND、EE、ED、DD。动态命令只输出数值文件，图和摘要由前面的静态脚本生成。
+
+本例的网格用于检查安装和计算流程。更换实际模型前，请阅读[动态计算](dynamic.md)、[科学约定](conventions.md)和[结果验证](validation.md)。
+
+## 完整脚本与配置模板
+
+```{literalinclude} ../examples/quickstart.py
+:language: python
+:linenos:
+```
+
+```{literalinclude} ../examples/quickstart.ini
+:language: ini
+```

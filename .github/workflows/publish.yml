@@ -1,46 +1,58 @@
-name: Publish to PyPI
+name: Build and Publish to PyPI
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: [".github/workflows/publish.yml", "pyproject.toml", "MANIFEST.in", "setup.py"]
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build distribution
-    runs-on: ubuntu-latest
+  examples:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/examples.yml
 
+  build:
+    name: Build the source distribution and universal wheel
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.14"
-
-      - name: Install build tools
+          python-version: "3.12"
+      - name: Check package and tag versions
         run: |
-          python -m pip install --upgrade pip
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+          from dyncfs import __version__
+
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          assert version == __version__
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              assert os.environ["GITHUB_REF_NAME"] == "v" + version
+          PY
+      - name: Build and check distributions
+        run: |
           python -m pip install build twine
-
-      - name: Build sdist and wheel
-        run: python -m build
-
-      - name: Check distributions
-        run: python -m twine check dist/*
-
-      - name: Test wheel installation
-        shell: bash
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Test the installed wheel with published dependencies
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          python -m venv .venv-test
-          source .venv-test/bin/activate
-          python -m pip install --upgrade pip
+          python -m venv "$RUNNER_TEMP/installed"
+          source "$RUNNER_TEMP/installed/bin/activate"
           python -m pip install dist/*.whl
-          python -c "import dyncfs; print('dyncfs import OK:', dyncfs.__version__)"
+          cd "$RUNNER_TEMP"
+          python -m pip check
+          python -I -c 'import dyncfs, os; assert "v" + dyncfs.__version__ == os.environ["GITHUB_REF_NAME"]'
           dyncfs --help
-
+          python -I -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -50,7 +62,8 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, examples]
     runs-on: ubuntu-latest
     environment:
       name: pypi

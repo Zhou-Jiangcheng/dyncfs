@@ -51,7 +51,7 @@ def plot_slip_3d(
             str(os.path.join(path_input, "source_plane%d.csv" % plane_inds[ind_obs])),
             index_col=False,
             header=None,
-        ).to_numpy()
+        ).to_numpy(dtype=float, copy=True)
         sub_faults = source_array[:, :3]
         sub_fms = source_array[:, 3:6]
         sub_lengths = source_array[:, 6:8]

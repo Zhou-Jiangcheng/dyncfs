@@ -1,24 +1,7 @@
-# Documentation development
+# DynCFS manuals
 
-Sphinx + MyST Markdown + PyData theme, following the companion pygrnwang
-documentation layout. The site is published at
-https://zhou-jiangcheng.github.io/dyncfs/ by .github/workflows/docs.yml on
-every push to main.
+[English manual](index.md) · [中文手册](zh/index.md)
 
-Use Python 3.12 and install docs/requirements.txt in an isolated environment:
+From the DynCFS repository root, follow the [installation guide](installation.md) and run the [three-receiver example](quickstart.md). The [validation record](validation.md) gives the expected results.
 
-    python -m pip install -r docs/requirements.txt
-    python docs/api/check_coverage.py
-    python -m sphinx -b html -W --keep-going docs docs/_build/html
-    python -m http.server 8000 --bind 127.0.0.1 --directory docs/_build/html
-
-Open http://127.0.0.1:8000/ or docs/_build/html/index.html.
-
-The build parses source signatures and never imports DynCFS, runs solvers
-or installs its runtime dependencies. The static tutorial runs separately:
-
-    conda run -n cfs python docs/examples/quickstart.py
-
-See development.md for the full workflow and validation.md for observed
-results. Build output and tutorial output are ignored by Git through the
-existing docs/_build/ rule.
+从 DynCFS 仓库根目录开始，按[安装说明](zh/installation.md)配置环境，再运行[三个接收点算例](zh/quickstart.md)。可按[结果验证](zh/validation.md)核对输出。

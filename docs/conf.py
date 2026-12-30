@@ -18,7 +18,8 @@ root_doc = "index"
 extensions = ["myst_parser", "sphinx.ext.mathjax", "sphinx.ext.githubpages", "sphinx_design"]
 myst_enable_extensions = ["colon_fence", "dollarmath", "amsmath", "deflist"]
 myst_heading_anchors = 3
-exclude_patterns = ["_build", "README.md", "requirements.txt"]
+exclude_patterns = ["_build", "zh", "README.md", "requirements.txt"]
+templates_path = [str(ROOT / "docs" / "_templates")]
 html_theme = "pydata_sphinx_theme"
 html_title = f"DynCFS {release}"
 html_short_title = "DynCFS"
@@ -31,11 +32,30 @@ html_theme_options = {
     "navigation_depth": 3,
     "show_toc_level": 2,
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
-    "navbar_persistent": ["search-button"],
+    "navbar_persistent": ["language-switcher", "search-button"],
     "collapse_navigation": True,
-    "announcement": f"Documentation for the main branch · package {release}",
+    "announcement": f"DynCFS English manual · {release}",
 }
+PAGE_PAIRS = {
+    name: name for name in (
+        "index", "installation", "quickstart", "input-files", "configuration",
+        "conventions", "cli", "validation", "references", "development", "genindex", "search",
+    )
+}
+PAGE_PAIRS.update({
+    "guides/index": "guides", "cases/wenchuan": "wenchuan", "cases/ludian": "ludian",
+    "api/index": "api", "changelog": "changes",
+})
+for name in ("static", "dynamic", "outputs", "parallel", "plotting", "troubleshooting"):
+    PAGE_PAIRS[f"guides/{name}"] = name
+
 html_context = {
+    "alternate_pages": {
+        **PAGE_PAIRS,
+        **{f"api/{name}": "api" for name in (
+            "configuration", "dynamic", "inputs", "plotting", "science", "static"
+        )},
+    },
     "github_user": "Zhou-Jiangcheng", "github_repo": "dyncfs",
     "github_version": "main", "doc_path": "docs",
 }

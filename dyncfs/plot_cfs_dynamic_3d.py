@@ -7,8 +7,8 @@ import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib import cm
 from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from matplotlib.colors import Normalize
 
+from ._plot_utils import cfs_norm, plane_lengths
 from .utils import reshape_sub_faults
 from pygrnwang.geo import convert_sub_faults_geo2ned
 
@@ -46,20 +46,6 @@ def plot_dynamic_coulomb_stress_3d_nt(
       - list of scalars/arrays, one element per obs plane (km)
     """
 
-    def _resolve_lengths(param, ind_obs, n_sub):
-        """Return a 1-D ndarray of length n_sub for the given obs plane."""
-        if np.isscalar(param):
-            return np.full(n_sub, float(param))
-        arr = np.asarray(param, dtype=object)
-        if arr.ndim == 1 and arr.shape[0] == len(obs_inds):
-            # list of per-plane values
-            item = arr[ind_obs]
-            if np.isscalar(item):
-                return np.full(n_sub, float(item))
-            return np.asarray(item, dtype=float)
-        # single flat array shared across all planes
-        return np.asarray(param, dtype=float)
-
     if not show:
         matplotlib.use("Agg")
     max_stress_abs = -np.inf
@@ -74,10 +60,12 @@ def plot_dynamic_coulomb_stress_3d_nt(
         ).to_numpy()
         sub_faults = obs_plane[:, :3]
         sub_fms = obs_plane[:, 3:6]
-        n_sub = len(obs_plane)
-        ls = _resolve_lengths(sub_length_strike, ind_obs, n_sub)
-        ld = _resolve_lengths(sub_length_dip, ind_obs, n_sub)
-        sub_lengths = np.stack([ls, ld], axis=1)
+        sub_lengths = np.column_stack(
+            [
+                plane_lengths(lengths, ind_obs, len(obs_inds), len(obs_plane))
+                for lengths in (sub_length_strike, sub_length_dip)
+            ]
+        )
         if ref is None:
             ref = sub_faults[0].tolist()
         sub_faults = convert_sub_faults_geo2ned(sub_faults=sub_faults, source_point=ref)
@@ -118,9 +106,8 @@ def plot_dynamic_coulomb_stress_3d_nt(
             max_stress_abs = np.max(np.abs(sub_stress))
     if color_saturation is None:
         color_saturation = max_stress_abs
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     plt.ioff()
     fig, ax = plt.subplots(
@@ -163,8 +150,7 @@ def plot_dynamic_coulomb_stress_3d_nt(
         bbox_to_anchor=(0.15, -0.05, 1, 1),
         bbox_transform=ax.transAxes,
     )
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
+    m = cm.ScalarMappable(norm=norm, cmap=cmap)
     cbar = fig.colorbar(m, cax=cax)
     cbar.set_label("Coulomb Failure Stress Change (MPa)")
     ax.set_box_aspect([1.0, 1.0, 0.2])  # type: ignore

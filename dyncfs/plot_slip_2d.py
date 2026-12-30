@@ -8,6 +8,8 @@ import matplotlib.pyplot as plt
 from matplotlib import cm
 from matplotlib.colors import Normalize, LinearSegmentedColormap
 
+from ._plot_utils import plot_grid
+
 plt.rcParams.update(
     {
         "font.size": 10,
@@ -43,7 +45,7 @@ def plot_slip_2d(
         str(os.path.join(path_input, "source_plane%d.csv" % ind_source)),
         index_col=False,
         header=None,
-    ).to_numpy()
+    ).to_numpy(dtype=float, copy=True)
     if slip_thresh > 0:
         inds_ignore_slip = np.where(source_array[:, 8] < slip_thresh)
         source_array[inds_ignore_slip, 8] = 0
@@ -79,22 +81,7 @@ def plot_slip_2d(
 
     plt.ioff()
     fig, ax = plt.subplots(figsize=(length, height))
-    X, Y = np.meshgrid(
-        np.arange(sub_slip.shape[0]),
-        np.arange(sub_slip.shape[1]),
-    )
-    C = sub_slip
-
-    ax.pcolormesh(
-        X.T,
-        Y.T,
-        C,
-        cmap=cmap,
-        norm=norm,
-        shading="auto",
-    )
-    ax.invert_yaxis()
-    ax.set_aspect(1)
+    plot_grid(ax, sub_slip.T, cmap, norm)
     cax = fig.add_axes((0.85, 0.2, 0.025, 0.6))
     m = cm.ScalarMappable(cmap=cmap)
     m.set_clim(tick_range[0], tick_range[1])
@@ -157,7 +144,7 @@ def plot_slip_2d_series(
     if not show:
         matplotlib.use("Agg")
     fp = os.path.join(path_input, f"source_plane{ind_source}.csv")
-    arr = pd.read_csv(fp, header=None, index_col=False).to_numpy()
+    arr = pd.read_csv(fp, header=None, index_col=False).to_numpy(dtype=float)
     nt_cut_list = list(nt_cut_list)
     vmin = 0
     if color_saturation is None:
@@ -213,10 +200,7 @@ def plot_slip_2d_series(
             data = slip.reshape(source_shape)  # unit: m
             data: np.ndarray = zoom(data, zoom_factors)
 
-            X, Y = np.meshgrid(np.arange(data.shape[0]), np.arange(data.shape[1]))
-            ax.pcolormesh(X.T, Y.T, data, cmap=cmap, norm=norm, shading="auto")
-            ax.invert_yaxis()
-            ax.set_aspect(1)
+            plot_grid(ax, data.T, cmap, norm)
             if i_col == 0:
                 ax.set_ylabel("Along Dip (km)")
                 yt = np.arange(round(ax.get_ylim()[0]))

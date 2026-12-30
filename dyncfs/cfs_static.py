@@ -147,6 +147,25 @@ def cal_cfs_static_single_point_fix_fm(
     return n.flatten(), d.flatten(), sigma, tau, cfs
 
 
+def _optimal_slip_direction(traction, strike_vector, rake90_vector, stress_scale):
+    """Resolve total traction in the fault plane for one point or a time series."""
+    along_strike = traction @ strike_vector
+    along_rake90 = traction @ rake90_vector
+    # At roundoff-level shear the rake is undefined. Choose the strike direction
+    # (rake 0) so the slip is still a tangent unit vector, even for zero stress.
+    tolerance = 32 * np.finfo(float).eps * stress_scale
+    degenerate = np.hypot(along_strike, along_rake90) <= tolerance
+    rake = np.arctan2(
+        np.where(degenerate, 0.0, along_rake90),
+        np.where(degenerate, 1.0, along_strike),
+    )
+    slip = (
+        np.cos(rake)[..., None] * strike_vector
+        + np.sin(rake)[..., None] * rake90_vector
+    )
+    return slip, np.rad2deg(rake)
+
+
 def cal_cfs_static_single_point_opt_rake(
     obs_strike,
     obs_dip,
@@ -180,10 +199,8 @@ def cal_cfs_static_single_point_opt_rake(
 
     # optimal slip direction: shear traction of the total stress on the plane
     sigma_vector_sum = sigma_tensor_sum @ n
-    sigma_sum = sigma_vector_sum @ n
-    d = sigma_vector_sum - sigma_sum * n
-    d = d / (np.linalg.norm(d) + 1e-20)
-    rake = np.rad2deg(np.arctan2(d @ v, d @ u))
+    stress_scale = np.max(np.abs(sigma_tensor)) + np.max(np.abs(tectonic_stress_tensor))
+    d, rake = _optimal_slip_direction(sigma_vector_sum, u, v, stress_scale)
 
     sigma_vector = sigma_tensor @ n
     sigma = sigma_vector @ n

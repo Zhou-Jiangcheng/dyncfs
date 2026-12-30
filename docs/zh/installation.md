@@ -1,67 +1,66 @@
 # 安装
 
-运行环境与文档构建环境是两回事。运行计算需要 Python 数值库及
-pygrnwang 提供的 Fortran 可执行程序；仅构建 HTML 不需要这些程序。
+DynCFS 3.1.0 需要 Python 3.9 及以上、pygrnwang 3.1.0 及以上和 Matplotlib 3.9.2 及以上。静态、动态计算的原生求解器由 pygrnwang 提供。运行本手册的算例需要 DynCFS 源码目录中的 `docs/examples/quickstart.py` 和 `examples/wenchuan/input/model.nd`。
 
-## 安装程序
+## 从源码安装
 
-本地项目元数据要求 Python 3.9 及以上、
-`pygrnwang>=3.0.0` 和 `matplotlib>=3.9.2`。
+在可写、路径较短且不含空格的目录中打开终端，例如 `C:/work`。如果已有两个项目的源码，先核对源码版本，然后从它们的上一级目录开始，跳过两条 `git clone` 命令。建议新建环境，避免影响原有计算项目。
 
 ```bash
-python -m pip install dyncfs
-python -c "import dyncfs; print(dyncfs.__version__)"
-dyncfs --help
+conda create -n cfs -c conda-forge python=3.12 numpy scipy pandas obspy tqdm matplotlib pip
+conda activate cfs
 ```
 
-导入成功只能证明 Python 接口可用。请通过[快速开始](quickstart.md)
-检查一次实际静态计算。
+在当前环境安装 Fortran 编译器。**Windows** 可采用 [pygrnwang 教程](https://zhou-jiangcheng.github.io/pygrnwang/zh/installation.html)验证过的编译器构建版本。
 
-## 使用本地源码
+```powershell
+conda install -c conda-forge "gfortran=15.2.0=hf1b5d6d_19"
+```
 
-将兼容的 pygrnwang 3.x 源码和 dyncfs 放在同一个父目录。
-从该父目录运行：
+**Linux 或 macOS** 使用所在平台的编译器。
 
 ```bash
-conda create -n cfs -c conda-forge python=3.12 numpy scipy pandas obspy tqdm matplotlib
-conda activate cfs
 conda install -c conda-forge gfortran
+```
+
+先安装后端，再安装 DynCFS。下列命令在同一个终端依次执行。
+
+```bash
+gfortran --version
+git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
+git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
+git -C pygrnwang rev-parse --short HEAD
 python -m pip install -e ./pygrnwang
 python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-编译器和各平台的具体要求以对应 pygrnwang 源码中的安装说明为准。
-安装匹配的二进制 wheel 可能不需要编译；从源码构建则需要 Fortran 工具链。
+[参考计算](validation.md)使用 pygrnwang 的 `0e2682f` 提交。即使两个源码目录显示相同的包版本，也可以用上面的 `git -C` 命令核对具体提交。
 
-## Windows 注意事项
+Linux 和 macOS 上批量建库时，建议按以上步骤用 `-e` 安装 pygrnwang。批量计算程序在当前环境的 `bin` 目录中查找 `.bin` 可执行文件，普通 wheel 可能只将文件放在包内。
 
-保持 Conda 环境激活，或在自动化命令中使用：
+## 安装已发布版本
 
-```powershell
-conda run -n cfs python docs/examples/quickstart.py
-```
-
-不要直接调用未激活环境下的 `python.exe`，否则可能缺少数值库依赖的 DLL。
-确认所需的 `edgrn2.exe`、`edcmp2.exe`、`qseis2025.exe`
-或 `qssp2020.exe` 可被当前环境找到。
-
-INI 中使用较短的绝对路径，Windows 可以写成
-`C:/work/case/input`，不要额外添加引号。
-相对路径以运行目录为基准，不以 INI 所在目录为基准。
-
-动态本机并行不要求 MPI。走时通过 pygrnwang 的 Java 子进程或 ObsPy
-后端计算。GIF 功能还需要单独安装 `imageio`。
-
-## 本地构建文档
-
-使用 Python 3.12 安装 `docs/requirements.txt` 后：
+如果软件源已提供两个包的对应版本，可在激活的环境中运行以下命令。匹配本机的 pygrnwang wheel 可以省去编译。若 pip 选择源码包，需要先安装 `gfortran`。若软件源中只有 3.0.x 版，请按上节从源码安装。
 
 ```bash
-python docs/api/check_coverage.py
-python -m sphinx -b html -W --keep-going docs docs/_build/html
-python -m http.server 8000 --bind 127.0.0.1 --directory docs/_build/html
+python -m pip install --upgrade "dyncfs>=3.1.0" "pygrnwang>=3.1.0"
 ```
 
-浏览器访问 `http://127.0.0.1:8000/`，或直接打开
-`docs/_build/html/index.html`。完整环境说明见[文档维护](../development.md)。
+如需调用 GIF 辅助程序，再执行 `python -m pip install imageio`。本机并行计算采用 Python 多进程，无需配置 MPI。
+
+## 验证安装
+
+验证 wheel 时，请在两个源码目录以外执行以下命令。快速入门脚本优先加载其所在仓库的 DynCFS 源码。
+
+```bash
+python -m pip check
+python -c "import dyncfs, pygrnwang; print(dyncfs.__version__, pygrnwang.__version__)"
+python -m dyncfs.main --help
+```
+
+两个版本号均应为 3.1.0 或更高。帮助信息中应能找到 `--create-static-lib` 和 `--compute-dynamic-cfs`。随后运行[快速入门](quickstart.md)，检查求解器能否完成建库和应力计算。
+
+Windows 每次打开新终端都要激活环境。非交互任务可将命令中的 `python` 替换为 `conda run -n cfs python`，以正确加载所需的数值库 DLL。
+
+如要用 Java 计算走时，请在启动 Python 前安装 JDK，确认 `java -version` 和 `javac -version` 均可运行。缺少 JDK 或 TauP JAR 时，常规走时查询可以使用 ObsPy。若导入了其他目录的代码或无法启动求解器，参阅[检查运行环境](development.md)。

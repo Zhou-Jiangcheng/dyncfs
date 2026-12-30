@@ -1,5 +1,10 @@
 # Output files and array layouts
 
+For the [static example](static.md), `path_output` is `runs/static`.
+For the [dynamic example](dynamic.md), it is `runs/dynamic`.
+Read the files below from these roots. Check the filenames and array
+dimensions because the INI reader creates directories even before a solver runs.
+
 ## Directory structure
 
 ```text
@@ -62,22 +67,39 @@ All CSVs omit headers and index columns. Dynamic vector/tensor rows are
 Tensor order is `[NN, NE, ND, EE, ED, DD]`. Vectors use NED.
 Stress is in Pa, orientation angles in degrees, unit vectors dimensionless.
 
+From the repository root, load the completed dynamic example.
+
 ```python
 from pathlib import Path
 import numpy as np
 
-result = Path("my-output/results/dynamic")
+result = Path("runs/dynamic/results/dynamic")
 raw = np.loadtxt(result / "stress_ned_dynamic_plane1.csv", delimiter=",", ndmin=2)
 n_receivers = raw.shape[0] // 6
 stress = raw.reshape(n_receivers, 6, raw.shape[1]).transpose(0, 2, 1)
-# stress.shape == (n_receivers, time_samples, 6)
+assert stress.shape == (3, 256, 6) and np.isfinite(stress).all()
+t = np.arange(stress.shape[1]) * 0.5
+print(t[40], stress[1, 40, 5])  # 20 s, DD at the second receiver in Pa
 ```
 
 ## Geographic grid order
 
 Let `n_lat = cal_grid_num(obs_lat_range, obs_delta_lat)` and likewise for
 longitude. The flattened index is `i_lat * n_lon + i_lon`.
-Reshape a scalar snapshot to `(n_lat, n_lon)`.
+Reshape a scalar snapshot to `(n_lat, n_lon)`. For the standard
+[Ludian output](../cases/ludian.md), the example below selects 10 s
+at 0.125 s per sample. Row 0 is the southern edge, column 0 the western
+edge. With Matplotlib use `origin="lower"` to put north at the top.
+
+```python
+import numpy as np
+
+file = "runs/ludian/results/dynamic/cfs_oop_dynamic_dep_5.00.csv"
+cfs = np.loadtxt(file, delimiter=",")
+assert cfs.shape == (1681, 1024)
+snapshot_mpa = cfs[:, 80].reshape(41, 41) / 1e6
+print(snapshot_mpa[20, 20])  # 27.10 N, 103.40 E
+```
 
 Preserve the INI, input CSVs and row order with your outputs; result CSVs
 do not carry receiver coordinates or a time column.
@@ -88,5 +110,7 @@ under `grn_d/results_each/`.
 
 Dynamic filenames begin with latitude, longitude and depth, each to four
 decimals, separated by underscores. The tensor cache uses
-`*_stress_ned.npy` and `*_stress_ned.json`.
+`*_stress_ned.npy` and `*_stress_ned.json`. Repeated four-decimal names
+within a batch use `row_<i>/` under `results_each/` for later occurrences,
+with zero-based row index `i`.
 See [reuse rules](parallel.md) before treating existing files as complete.

@@ -5,9 +5,8 @@ from scipy.ndimage import zoom
 import pandas as pd
 import matplotlib
 import matplotlib.pyplot as plt
-from matplotlib import cm
-from matplotlib.colors import Normalize
 
+from ._plot_utils import cfs_norm, plot_grid
 from .utils import cal_grid_num, cal_geo_ticks
 
 plt.rcParams.update(
@@ -46,7 +45,6 @@ def plot_cfs_static_2d(
     ).to_numpy()
     if color_saturation is None:
         color_saturation = np.max(np.abs(sub_stress))
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
 
     sub_stress: np.ndarray = sub_stress.reshape(obs_shape[0], obs_shape[1])
     sub_stress = zoom(sub_stress, [zoom_strike, zoom_dip])
@@ -54,7 +52,7 @@ def plot_cfs_static_2d(
     sub_length_dip_km = sub_length_dip_km / zoom_dip
 
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     ratio = obs_shape[1] / obs_shape[0]
     length = obs_shape[0]
@@ -62,26 +60,9 @@ def plot_cfs_static_2d(
 
     plt.ioff()
     fig, ax = plt.subplots(figsize=(length, height))
-    X, Y = np.meshgrid(
-        np.arange(sub_stress.shape[0]),
-        np.arange(sub_stress.shape[1]),
-    )
-    C = sub_stress / 1e6
-
-    ax.pcolormesh(
-        X.T,
-        Y.T,
-        C,
-        cmap=cmap,
-        norm=norm,
-        shading="auto",
-    )
-    ax.invert_yaxis()
-    ax.set_aspect(1)
+    mesh = plot_grid(ax, sub_stress.T / 1e6, cmap, norm)
     cax = fig.add_axes((0.85, 0.2, 0.025, 0.6))
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
-    cbar = fig.colorbar(m, cax=cax)
+    cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Static Coulomb Failure Stress Change (MPa)")
 
     ax.set_xlabel("Along Strike (km)")
@@ -143,47 +124,28 @@ def plot_cfs_static_fix_depth(
     Ny = cal_grid_num(obs_lon_range, obs_delta_lon)
     if color_saturation is None:
         color_saturation = np.max(np.abs(sub_stress))
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
 
     sub_stress: np.ndarray = sub_stress.reshape(Nx, Ny)
     sub_stress = zoom(sub_stress, [zoom_lat, zoom_lon])
 
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     ratio = Nx / Ny
     length = 15 / 2.54
     height = length * ratio
 
     fig, ax = plt.subplots(figsize=(length, height))
-    X, Y = np.meshgrid(
-        np.arange(sub_stress.shape[0]),
-        np.arange(sub_stress.shape[1]),
-    )
-    C = sub_stress / 1e6
-    # print(sub_stress.shape)
-    # exchange x,y from lat,lon to lon,lat
-    ax.pcolormesh(
-        Y.T,
-        X.T,
-        C[::-1],
-        cmap=cmap,
-        norm=norm,
-        shading="auto",
-    )
-    ax.invert_yaxis()
-    ax.set_aspect(1)
+    mesh = plot_grid(ax, sub_stress[::-1] / 1e6, cmap, norm)
     cax = fig.add_axes((0.85, 0.2, 0.025, 0.6))
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
-    cbar = fig.colorbar(m, cax=cax)
+    cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Static Coulomb Failure Stress Change (MPa)")
 
     ax.set_xlabel("Longitude (deg)")
     ax.set_ylabel("Latitude (deg)")
 
     # grid points span obs_lat_range/obs_lon_range linearly (also after zooming);
-    # rows are flipped (C[::-1]) so that row 0 is the northernmost latitude
+    # Rows are flipped so that row 0 is the northernmost latitude.
     xtick_pos, _, xtick_labels = cal_geo_ticks(
         obs_lon_range, sub_stress.shape[1], delta_tick
     )

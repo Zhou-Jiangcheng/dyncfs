@@ -1,9 +1,4 @@
-include README.md
-include LICENSE
-recursive-include fortran_src_codes  *.f *.for *.f90 *.F *.F90
-recursive-include fortran_src_codes  *.inc *.INC *.par *.PAR *.dat *.DAT *.txt *.cfg *.in *.h *.H
-recursive-include dyncfs/exec *.jar
-#exclude dyncfs/exec/*.bin
-#exclude dyncfs/exec/*.exe
-exclude dyncfs/exec/*.out
-exclude dyncfs/exec/*.o
+include README.md LICENSE
+include docs/examples/quickstart.py docs/examples/quickstart.ini
+include examples/wenchuan/input/model.nd
+include tests/test_dynamic.py tests/test_inputs.py tests/test_plotting.py tests/test_receivers.py

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dyncfs"
-version = "3.0.2"
+version = "3.1.0"
 description = "A Python library for computing Coulomb Failure Stress Change."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -12,7 +12,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Zhou Jiangcheng", email = "zhou-jiangcheng@outlook.com" }]
 dependencies = [
-    "pygrnwang>=3.0.2",
+    "pygrnwang>=3.1.0",
     "matplotlib>=3.9.2",
 ]
 
@@ -22,6 +22,8 @@ dyncfs = "dyncfs.main:main"
 [project.urls]
 Homepage = "https://github.com/Zhou-Jiangcheng/dyncfs"
 Documentation = "https://zhou-jiangcheng.github.io/dyncfs/"
+Source = "https://github.com/Zhou-Jiangcheng/dyncfs"
+Issues = "https://github.com/Zhou-Jiangcheng/dyncfs/issues"
 
 [tool.setuptools]
 package-dir = { "" = "." }
@@ -31,6 +33,3 @@ include-package-data = true
 where = ["."]
 include = ["dyncfs*"]
 exclude = ["test*"]
-
-[tool.setuptools.package-data]
-pygrnwang = ["exec/"]

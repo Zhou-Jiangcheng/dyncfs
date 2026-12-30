@@ -5,9 +5,8 @@ from scipy.ndimage import zoom
 import pandas as pd
 import matplotlib
 import matplotlib.pyplot as plt
-from matplotlib import cm
-from matplotlib.colors import Normalize
 
+from ._plot_utils import cfs_norm, plot_grid
 from .utils import cal_grid_num, cal_geo_ticks
 
 plt.rcParams.update(
@@ -55,10 +54,8 @@ def plot_cfs_dynamic_2d_nt(
 
     if color_saturation is None:
         color_saturation = np.max(np.abs(sub_stress))
-        # print(color_saturation/1e6)
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     ratio = obs_shape[1] / obs_shape[0]
     length = obs_shape[0] / 2.54
@@ -66,26 +63,9 @@ def plot_cfs_dynamic_2d_nt(
 
     plt.ioff()
     fig, ax = plt.subplots(figsize=(length, height))
-    X, Y = np.meshgrid(
-        np.arange(sub_stress.shape[0]),
-        np.arange(sub_stress.shape[1]),
-    )
-    C = sub_stress / 1e6
-
-    ax.pcolormesh(
-        X.T,
-        Y.T,
-        C,
-        cmap=cmap,
-        norm=norm,
-        shading="auto",
-    )
-    ax.invert_yaxis()
-    ax.set_aspect(1)
+    mesh = plot_grid(ax, sub_stress.T / 1e6, cmap, norm)
     cax = fig.add_axes((0.85, 0.2, 0.025, 0.6))
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
-    cbar = fig.colorbar(m, cax=cax)
+    cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Dynamic Coulomb Failure Stress Change (MPa)")
 
     ax.set_xlabel("Along Strike (km)")
@@ -142,34 +122,20 @@ def plot_cfs_dynamic_2d_series(
 ):
     """
     Dynamic CFS distributions on the obs plane at the time points in nt_list.
-    color_saturation is in MPa.
+    color_saturation is in Pa.
     """
     if not show:
         matplotlib.use("Agg")
-    sub_stress = (
-        pd.read_csv(
-            str(
-                os.path.join(
-                    path_output,
-                    "results",
-                    "dynamic",
-                    "cfs_dynamic_plane%d.csv" % ind_obs,
-                )
-            ),
-            index_col=False,
-            header=None,
-        ).to_numpy()
-        / 1e6
-    )
+    sub_stress = pd.read_csv(
+        os.path.join(path_output, "results", "dynamic", "cfs_dynamic_plane%d.csv" % ind_obs),
+        index_col=False,
+        header=None,
+    ).to_numpy()
     nt_list = list(nt_list)
     if color_saturation is None:
-        vmax = np.max(np.abs(sub_stress[:, nt_list]))
-        vmin = -vmax
-    else:
-        vmin = -color_saturation
-        vmax = color_saturation
+        color_saturation = np.max(np.abs(sub_stress[:, nt_list]))
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=vmin, vmax=vmax)
+    norm = cfs_norm(color_saturation)
     zoom_factors = [zoom_strike, zoom_dip]
 
     time_sec_0 = nt_list[0] * sampling_interval_cfs
@@ -202,13 +168,10 @@ def plot_cfs_dynamic_2d_series(
                 continue
             nt = nt_list[ind]
             sub_stress_nt = sub_stress[:, nt]
-            data = sub_stress_nt.reshape(obs_shape)  # unit: MPa
+            data = sub_stress_nt.reshape(obs_shape) / 1e6  # MPa
             data: np.ndarray = zoom(data, zoom_factors)
 
-            X, Y = np.meshgrid(np.arange(data.shape[0]), np.arange(data.shape[1]))
-            ax.pcolormesh(X.T, Y.T, data, cmap=cmap, norm=norm, shading="auto")
-            ax.invert_yaxis()
-            ax.set_aspect(1)
+            mesh = plot_grid(ax, data.T, cmap, norm)
             if i_col == 0:
                 ax.set_ylabel("Along Dip (km)")
                 yt = np.arange(round(ax.get_ylim()[0]))
@@ -235,9 +198,7 @@ def plot_cfs_dynamic_2d_series(
                 weight="bold",
             )
     cax = fig.add_axes((0.925, 0.2, 0.025, 0.6))
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(vmin, vmax)
-    cbar = fig.colorbar(m, cax=cax)
+    cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Dynamic Coulomb Failure Stress Change (MPa)")
     fig.suptitle(title)
     fig.subplots_adjust(
@@ -298,13 +259,11 @@ def plot_cfs_dynamic_fix_depth_one_time_point(
     ).to_numpy()[:, nt]
     if color_saturation is None:
         color_saturation = np.max(np.abs(sub_stress))
-        # print(color_saturation/1e6)
-    tick_range = [-color_saturation / 1e6, color_saturation / 1e6]
     sub_stress: np.ndarray = sub_stress.reshape(Nx, Ny)
     sub_stress = zoom(sub_stress, [zoom_lat, zoom_lon])
 
     cmap = matplotlib.colormaps["seismic"]
-    norm = Normalize(vmin=tick_range[0], vmax=tick_range[1])
+    norm = cfs_norm(color_saturation)
 
     ratio = Nx / Ny
     length = 15 / 2.54
@@ -312,26 +271,9 @@ def plot_cfs_dynamic_fix_depth_one_time_point(
 
     plt.ioff()
     fig, ax = plt.subplots(figsize=(length, height))
-    X, Y = np.meshgrid(
-        np.arange(sub_stress.shape[0]),
-        np.arange(sub_stress.shape[1]),
-    )
-    C = sub_stress / 1e6
-    # exchange x,y from lat,lon to lon,lat
-    ax.pcolormesh(
-        Y.T,
-        X.T,
-        C[::-1],
-        cmap=cmap,
-        norm=norm,
-        shading="auto",
-    )
-    ax.invert_yaxis()
-    ax.set_aspect(1)
+    mesh = plot_grid(ax, sub_stress[::-1] / 1e6, cmap, norm)
     cax = fig.add_axes((0.85, 0.2, 0.025, 0.6))
-    m = cm.ScalarMappable(cmap=cmap)
-    m.set_clim(tick_range[0], tick_range[1])
-    cbar = fig.colorbar(m, cax=cax)
+    cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Dynamic Coulomb Failure Stress Change (MPa)")
 
     # ax.set_axis_off()
@@ -342,7 +284,7 @@ def plot_cfs_dynamic_fix_depth_one_time_point(
     ax.set_ylabel("Latitude (deg)")
 
     # grid points span obs_lat_range/obs_lon_range linearly (also after zooming);
-    # rows are flipped (C[::-1]) so that row 0 is the northernmost latitude
+    # Rows are flipped so that row 0 is the northernmost latitude.
     xtick_pos, _, xtick_labels = cal_geo_ticks(
         obs_lon_range, sub_stress.shape[1], delta_tick
     )

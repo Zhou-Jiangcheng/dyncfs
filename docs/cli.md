@@ -1,12 +1,28 @@
 # Command-line interface
 
-Use the installed entry point or its module equivalent:
+## Run a first calculation
+
+Activate the environment where DynCFS is installed. From the root of a
+source checkout, use a fresh output directory for this CLI example.
 
 ```bash
 dyncfs --help
 python -m dyncfs.main --help
-dyncfs --config /absolute/path/case.ini --create-static-lib --compute-static-cfs
+python docs/examples/quickstart.py --prepare-only --output-dir runs/cli
+dyncfs --config runs/cli/quickstart.ini --create-static-lib --compute-static-cfs
 ```
+
+The first two commands show help. The last two prepare inputs and compute
+the static tensor and CFS on three receivers. Check for three finite values
+in `runs/cli/results/static/cfs_static_plane1.csv`, in Pa. The CLI writes
+numerical results. The [quickstart script](quickstart.md) also produces
+a plot and a JSON summary when run without `--prepare-only`.
+
+For your own case, run `dyncfs` in any directory with an absolute path to
+the INI and absolute `path_input` and `path_output` values inside it.
+For relative paths, use the directory they were written against.
+
+## Choose an action
 
 `--config` is required for calculations. Numerical settings come from the INI.
 
@@ -28,9 +44,18 @@ Dynamic computation is sequential for `processes_num=1`, otherwise it uses spawn
 
 ## Reuse a prepared library
 
+After finishing the [dynamic example](guides/dynamic.md), the following
+command reads the existing QSEIS2025 library and writes the receiver CSVs
+again. Keep a copy if you want to compare the original CSVs.
+
 ```bash
-dyncfs --config /absolute/path/case.ini --compute-dynamic-cfs
+dyncfs --config runs/dynamic/quickstart.ini --compute-dynamic-cfs
 ```
+
+For a grid-only calculation with a compatible library, set
+`fixed_obs_depth` to a positive depth in km and select just
+`--compute-dynamic-cfs-fix-depth`. For example, 5 km with
+`optimal_type=2` produces `results/dynamic/cfs_oop_dynamic_dep_5.00.csv`.
 
 Verify model, coverage, backend, sampling and output observables before reuse.
 `check_finished` is an INI field, not a CLI flag.

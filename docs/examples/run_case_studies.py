@@ -9,10 +9,10 @@ import argparse
 import configparser
 import contextlib
 import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
-import pickle
 import platform
 import shutil
 import sys
@@ -69,6 +69,8 @@ def prepare(case, output, processes, map_spacing):
         report = json.loads(manifest_path.read_text(encoding="utf-8"))
         if report["case"] != case or report["input_sha256"] != input_hashes or report["source_sha256"] != source_hashes:
             raise ValueError("Inputs/source changed; use a fresh output directory")
+        if report.get("pygrnwang") != pygrnwang.__version__ or report.get("dyncfs") != __version__:
+            raise ValueError("Package version changed. Use a fresh output directory")
         if report["map_spacing_deg"] != map_spacing:
             raise ValueError("Map spacing changed; use a fresh output directory")
     else:
@@ -77,7 +79,6 @@ def prepare(case, output, processes, map_spacing):
             "dyncfs": __version__, "pygrnwang": pygrnwang.__version__,
             "python": platform.python_version(), "platform": platform.platform(),
             "map_spacing_deg": map_spacing, "stages": {},
-            "baseline": "Repository PDFs; original numerical baseline not yet located",
         }
         save_json(manifest_path, report)
     input_dir = output / "input"
@@ -287,8 +288,7 @@ def dynamic_receivers(case, config):
 def required_jobs(case, config):
     """Keep the original interpolation nodes and original 100-distance input groups."""
     sources = read_source_array(config.source_inds, config.path_input)
-    # Original synthesis skips STFs whose integral is zero. Thresholded moments
-    # alone do not trigger that skip, so keep those source rows here.
+    # Preserve interpolation coverage if the example's slip threshold is lowered.
     sources = sources[np.sum(sources[:, 10:], axis=1) != 0]
     receivers = dynamic_receivers(case, config)
     distances, _ = pairwise_spherical_dist_azimuth_km(
@@ -302,7 +302,7 @@ def required_jobs(case, config):
             selected = distances[i, receivers[:,2] == rec_depth]
             fractional = (selected-config.grn_dist_range[0])/config.grn_delta_dist
             lower = np.maximum(0, np.floor(fractional).astype(int))
-            upper = lower + (fractional-lower > 1e-4)
+            upper = lower + (fractional-lower >= 1e-4)
             groups = set((np.concatenate([lower,upper])//100).tolist())
             for sd in (src_low, src_high):
                 for rd in (rec_low, rec_high):
@@ -311,7 +311,7 @@ def required_jobs(case, config):
     return sorted(jobs), {
         "distance_min_km": float(distances.min()), "distance_max_km": float(distances.max()),
         "source_rows_with_nonzero_stf": len(sources), "receiver_count": len(receivers),
-        "note": "No receiver, source or time grid is coarsened. Unqueried native jobs are omitted.",
+        "note": "Keep original grid spacings and complete distance groups for each depth pair.",
     }
 
 
@@ -319,10 +319,20 @@ def dynamic_library(case, config, output):
     jobs, coverage = required_jobs(case, config)
     src_nodes = sorted(set(j[0] for j in jobs))
     rec_nodes = sorted(set(j[1] for j in jobs))
+    # pygrnwang checks every depth pair and distance group in the metadata.
+    # End the grid at a complete native group so the original jobs are unchanged.
+    groups = max(job[2] for job in jobs) + 1
     c = config
+    start, stop = c.grn_dist_range
+    coverage_stop = start + (100 * groups - 1) * c.grn_delta_dist
+    dist_range = [start, min(stop, coverage_stop)]
+    if coverage["distance_max_km"] > dist_range[1]:
+        raise ValueError("Example receivers exceed the configured distance range")
     path = Path(c.path_green_dynamic)
     selection = {
         **coverage, "required_native_jobs": len(jobs), "jobs": jobs,
+        "library_native_jobs": len(src_nodes) * len(rec_nodes) * groups,
+        "library_distance_range_km": dist_range,
         "source_depth_nodes_km": src_nodes, "receiver_depth_nodes_km": rec_nodes,
         "original_source_nodes_km": c.event_depth_list,
         "original_receiver_nodes_km": c.receiver_depth_list,
@@ -330,11 +340,12 @@ def dynamic_library(case, config, output):
         "distance_step_km": c.grn_delta_dist, "distances_per_native_group": 100,
     }
     save_json(output/"library_selection.json", selection)
-    print(f"Preparing {len(jobs)} required native jobs, {len(src_nodes)} source and {len(rec_nodes)} receiver depths", flush=True)
+    print(f"Preparing {selection['library_native_jobs']} jobs for {len(src_nodes)} source "
+          f"and {len(rec_nodes)} receiver depths, distances {dist_range} km", flush=True)
     pre_process_qseis2025(
         processes_num=c.processes_num, path_green=c.path_green_dynamic,
         event_depth_list=src_nodes, receiver_depth_list=rec_nodes,
-        dist_range=c.grn_dist_range, delta_dist=c.grn_delta_dist, N_each_group=100,
+        dist_range=dist_range, delta_dist=c.grn_delta_dist, N_each_group=100,
         time_window=c.time_window, sampling_interval=c.sampling_interval_cfs,
         output_observables=c.output_observables, slowness_int_algorithm=c.slowness_int_algorithm,
         eps_estimate_wavenumber=c.eps_estimate_wavenumber, source_radius_ratio=c.source_radius_ratio,
@@ -345,12 +356,11 @@ def dynamic_library(case, config, output):
         path_nd=c.path_nd, earth_model_layer_num=c.earth_model_layer_num,
         check_finished_tpts_table=True,
     )
-    groups = [[list(j) for j in jobs[i:i+c.processes_num]] for i in range(0,len(jobs),c.processes_num)]
-    with (path/"group_list.pkl").open("wb") as stream:
-        pickle.dump(groups, stream)
     create_grnlib_qseis2025_parallel(str(path), check_finished=True, convert_pd2bin=True, remove_pd=True)
     info = json.loads((path/"green_lib_info.json").read_text(encoding="utf-8"))
-    for sd, rd, group in jobs:
+    if info["N_dist_group"] != groups:
+        raise AssertionError("Unexpected QSEIS distance grouping")
+    for sd, rd, group in product(src_nodes, rec_nodes, range(groups)):
         folder = path/f"{sd:.2f}"/f"{rd:.2f}"/f"{group}_0"
         n_dist = min(100, info["N_dist"]-group*100)
         for component in ("szz","szr","srr","stt","szt","srt"):

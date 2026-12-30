@@ -1,7 +1,34 @@
 # Configuration reference
 
-Create a `CfsConfig`, then call `read_config(path)`. A bare constructor
-leaves most attributes as `None`; it is not a ready-to-run configuration.
+## Start from a complete INI
+
+From the repository root, create a small input set in a fresh directory.
+The command writes `runs/config/quickstart.ini` and `runs/config/input/`
+without starting a solver.
+
+```console
+python docs/examples/quickstart.py --prepare-only --output-dir runs/config
+```
+
+Inspect the resolved paths, selected receivers, time span and enabled stress
+output from the same directory before starting a large calculation.
+
+```python
+from pathlib import Path
+from dyncfs.configuration import CfsConfig
+
+cfg = CfsConfig()
+cfg.read_config("runs/config/quickstart.ini")
+assert Path(cfg.path_nd).is_file()
+print(cfg.path_input, cfg.path_output)
+print(cfg.obs_inds, cfg.obs_shapes, cfg.receiver_depth_list)
+print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
+```
+
+For this input, expect plane 1 with shape `[3, 1]` and depth 5 km,
+256 samples over 127.5 s, and `[0, 0, 0, 1, 0]` for QSEIS2025.
+When adapting it, edit the generated INI and [input files](input-files.md)
+together. Choose a new `path_output` before changing the model.
 
 The parser expects all general sections even for a static-only job.
 Python-style lists are parsed with `ast.literal_eval`; booleans use
@@ -46,8 +73,9 @@ All `[fixed_obs_depth]` fields are parsed even if the grid is disabled.
 | `obs_delta_lat`, `obs_delta_lon` | Positive target increments, degrees |
 | `receiver_mechanism` | Optional `[strike, dip, rake]` in degrees, or `None` (default) |
 
-Grid counts are computed by `cal_grid_num`, then coordinates use
-`linspace` including both endpoints. Choose ranges divisible by the
+`cal_grid_num` rounds the range-to-spacing ratio to eight decimals,
+takes its ceiling, then adds one. Coordinates use `linspace` including
+both endpoints. For example, 26.9° to 27.3° at 0.01° gives 41 latitudes. Choose ranges divisible by the
 increments. Longitude varies fastest; see [output layouts](guides/outputs.md).
 Direct low-level grid functions do not enforce the CLI's positive-depth gate.
 
@@ -75,8 +103,10 @@ takes precedence over the INI value.
 Degree distances are converted to km during parsing. Depth lists use
 rounded interval counts and `linspace`. Select integral interval ratios,
 cover every source/receiver pair, and allow margin around queries.
-EDGRN requires at least two source depths; keep the minimum distance
-positive for the shared introductory configuration.
+EDGRN takes 2–401 source depths and 2–10,000 distances. Start with
+a positive minimum distance in a configuration used for both workflows.
+The static reader takes the nearest library node. For dynamics, check that
+the neighboring depths and distance bins are all available.
 
 Derived static attributes include `static_source_depth_range`,
 `static_source_delta_depth`, `static_dist_range`, `static_delta_dist`
@@ -128,9 +158,11 @@ With `[default_config] default_config=True`, the parser calls
 | `physical_dispersion` | 0 |
 | Derived `spec_time_window` | Same as `time_window` |
 
-These are implementation defaults, not universally converged scientific
-settings. DynCFS translates its common `free_surface` boolean differently
-for the two backend input conventions.
+Check convergence by refining the library grid and sampling interval
+for your source and receivers. DynCFS maps `free_surface=True` to 0 in
+QSEIS2025 and 1 in the QSSP2020 free-surface filter. With a negative
+QSSP start, the builder extends the native window and reserves at least
+that much time in the spectrum.
 
 ## Custom solver settings
 
@@ -144,8 +176,9 @@ For custom dynamics, `max_slowness=None` becomes None and
 `slowness_window=[0,0,0,0]` becomes None. Keep the stress observable enabled
 with the correct backend-specific list length.
 
-The annotated bundled file is a detailed reference, but its paths and grid
-sizes must be adapted:
+The following settings come from the Wenchuan INI. Its five-entry
+observable list selects QSEIS2025 stress. For QSSP2020, use the
+eleven-entry list and a positive `max_slowness` in s/km.
 
 ```{literalinclude} ../examples/wenchuan/wenchuan.ini
 :language: ini

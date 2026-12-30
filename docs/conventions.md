@@ -57,7 +57,9 @@ $$
 $$
 
 Positive CFS increases failure tendency under this receiver and sign
-convention. With `B_pore=0`, `mu_f` may represent effective friction.
+convention. As a sign check, a 10 kPa increase in tension with no shear
+change, `B_pore=0` and `mu_f=0.4` contributes **+4 kPa** to CFS.
+A 10 kPa increase in compression contributes **−4 kPa**. With `B_pore=0`, `mu_f` may represent effective friction.
 For explicit pore pressure, choose the two coefficients consistently.
 
 ## Receiver modes
@@ -71,14 +73,17 @@ For explicit pore pressure, choose the two coefficients consistently.
 With a full tectonic tensor, orientation comes from **tectonic plus
 earthquake-induced stress**, while reported changes are resolved from
 the **earthquake perturbation**. The background tensor is not added
-directly to the reported CFS.
+directly to the reported CFS. In mode 1, if total shear is zero within
+roundoff, the rake is undefined. DynCFS uses the unit strike direction
+(rake 0°) in that case and projects the perturbation onto it.
 
 Type 2 input is
 `[azimuth1, plunge1, azimuth2, plunge2, azimuth3, plunge3]` in degrees,
 ordered from smallest to largest principal stress, tension positive.
 Supply mutually orthogonal directions. No magnitudes are supplied.
 
-In optimized dynamic modes, orientation may change at every sample.
+The axes supplied as angles remain fixed. With a full tensor, the
+optimized orientation may change at every sample.
 OOP routines return two normal/shear sets and one CFS array.
 The implementation evaluates the returned CFS on the second conjugate
 plane; there are not two separately saved CFS histories.
@@ -106,8 +111,12 @@ QSEIS2025, use `arange(sampling_num) * sampling_interval_cfs` relative
 to the source/STF origin. Recheck alignment after changing backend
 time-reduction settings; index zero is not automatically the P arrival.
 
-Synthesis removes each source's mean pre-P baseline, convolves its STF,
-and retains the requested samples. With `max_slowness`, it may replace
-the late tail with a mean or correct zero frequency using static stress.
-It does **not** simply zero every late sample, despite historical
-docstring wording. See [dynamic calculations](guides/dynamic.md).
+Synthesis removes the mean pre-P baseline of each grid node before
+interpolating the Green's functions. It then convolves the interpolated
+waveform with the STF. With `max_slowness`, it may replace the late tail
+with a mean or correct zero frequency using static stress.
+See [dynamic calculations](guides/dynamic.md) for a working example.
+When comparing two results, check time origins, receiver order and stress
+units first. The [Ludian map](cases/ludian.md) includes the unperturbed
+state in the peak-to-peak range, so for a time series `x` in Pa it uses
+`max(0, x.max()) - min(0, x.min())` in Pa.

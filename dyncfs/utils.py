@@ -95,20 +95,14 @@ def pairwise_spherical_dist_azimuth_km(
 
 
 def read_source_array(source_inds, path_input, shift2corner=False):
-    source_array = None
-    for ind_src in range(len(source_inds)):
+    """Read selected planes in order, padding shorter STFs with trailing zeros."""
+    planes = []
+    for ind_src in source_inds:
+        path = os.path.join(path_input, "source_plane%d.csv" % ind_src)
         source_plane = (
-            pd.read_csv(
-                str(
-                    os.path.join(
-                        path_input, "source_plane%d.csv" % source_inds[ind_src]
-                    )
-                ),
-                index_col=False,
-                header=None,
-            )
+            pd.read_csv(path, index_col=False, header=None)
             .dropna()
-            .to_numpy()
+            .to_numpy(dtype=float, copy=True)
         )
         if shift2corner:
             # source_plane columns:
@@ -140,10 +134,20 @@ def read_source_array(source_inds, path_input, shift2corner=False):
             )
             source_plane[:, 2] = source_plane[:, 2] + shift_z
 
-        if ind_src == 0:
-            source_array = source_plane.copy()
-        else:
-            source_array = np.concatenate([source_array, source_plane.copy()], axis=0)
+        planes.append(source_plane)
+
+    if not planes:
+        return None
+    if len(planes) == 1:
+        return planes[0]
+    width = max(plane.shape[1] for plane in planes)
+    source_array = np.zeros((sum(map(len, planes)), width))
+    start = 0
+    for plane in planes:
+        if plane.shape[1] < 10:
+            raise ValueError("Source rows need at least 10 columns before the STF")
+        source_array[start : start + len(plane), : plane.shape[1]] = plane
+        start += len(plane)
     return source_array
 
 
@@ -543,7 +547,7 @@ def ignore_slip_source_array(source_array, slip_thresh):
 
 
 def cut_stf_modify_source_array(source_array, cut_stf):
-    source_array = source_array.copy()
+    source_array = np.array(source_array, dtype=float, copy=True)
     sub_stfs = source_array[:, 10:].copy()
     source_array[:, 10 + cut_stf :] = 0
     m0_stf_origin = np.sum(sub_stfs, axis=1)

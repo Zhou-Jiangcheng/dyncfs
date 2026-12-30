@@ -1,99 +1,71 @@
-# dyncfs
+[English Manual](https://zhou-jiangcheng.github.io/dyncfs/) · [中文手册](https://zhou-jiangcheng.github.io/dyncfs/zh/index.html)
 
-**[Documentation](https://zhou-jiangcheng.github.io/dyncfs/)** · [Quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) · [中文入门](https://zhou-jiangcheng.github.io/dyncfs/zh/index.html) · [Examples](https://github.com/Zhou-Jiangcheng/dyncfs/tree/main/examples)
+# DynCFS
 
-This Python package serves as the frontend for computing static and dynamic Coulomb Failure Stress changes in layered media. The current backend dispatch uses EDGRN2/EDCMP2 for static stress, QSEIS2025 for layered dynamic stress, and QSSP2020 for spherical dynamic stress, based on programs developed by Rongjiang Wang and modified by Jiangcheng Zhou. The generation and retrieval of Green's function libraries are handled by the [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang) package, while travel-time calculations and geographic coordinate transformations are implemented using [obspy](https://github.com/obspy/obspy).
-
-The [Wenchuan](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html) and
-[Ludian](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) examples
-give case parameters and results with figures.
+Compute static and dynamic Coulomb failure stress changes (ΔCFS) on receiver
+faults or a grid at fixed depth. DynCFS combines finite-fault slip and source
+time functions with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang)
+Green's functions. Use EDGRN2/EDCMP2 for static stress, QSEIS2025 for layered
+dynamic stress or QSSP2020 for a spherical Earth.
 
 # Installation
 
-1. For user mode
+DynCFS 3.1.0 requires Python 3.9+, pygrnwang 3.1.0+ and Matplotlib 3.9.2+.
+To run the examples from source, start in the directory that will contain
+both repositories. Use an activated environment with a working
+`gfortran` for the backend. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html)
+for the Windows compiler and platform-specific instructions.
 
-```
-pip install dyncfs
-```
-
-2. For developer mode.
-
-```
-conda create -n cfs python=3.13
-conda activate cfs
-conda install gfortran obspy tqdm -c conda-forge
-conda install geographiclib mpi4py -c conda-forge # optional
-git clone https://github.com/Zhou-Jiangcheng/pygrnwang
-cd pygrnwang
-pip install -e .
-cd ..
+```bash
+git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
 git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
+python -m pip install -e ./pygrnwang
+python -m pip install -e ./dyncfs
 cd dyncfs
-pip install -e .
+python -m dyncfs.main --help
 ```
 
-# Usage
+If both versions are available on your package index, you can instead run
+`python -m pip install "dyncfs>=3.1.0"`. For bulk library creation on Linux
+and macOS, use the editable backend installation above. Examples require
+the DynCFS source checkout.
 
-Start with the [small executable tutorial](docs/quickstart.md), or adapt `examples/wenchuan/wenchuan.ini` / `examples/ludian/ludian.ini`. Prepare `source_plane[m].csv`, `obs_plane[n].csv` and `model.nd` in the input directory, and set absolute input/output paths. The full schema is in [Input files](docs/input-files.md).
+# First calculation
 
-1. Command-line usage
+Run these commands from the DynCFS repository root. Choose new output
+directories for each run.
 
-```
-dyncfs --help
-```
-
-```
-usage: dyncfs [-h] --config CONFIG [--create-static-lib] [--compute-static-cfs] [--compute-static-cfs-fix-depth] [--run-static] [--create-dynamic-lib] [--compute-dynamic-cfs] [--compute-dynamic-cfs-fix-depth] [--run-dynamic] [--run-all]
-
-dyncfs command line tool
-
-options:
-  -h, --help            show this help message and exit
-  --config CONFIG       Path to the configuration file
-  --create-static-lib   Create static stress library
-  --compute-static-cfs  Compute static dCFS on obs faults
-  --compute-static-cfs-fix-depth
-                        Compute static dCFS at fixed depth
-  --run-static          Create static stress library and Compute static dCFS on obs faults and Compute static dCFS at fixed depth
-  --create-dynamic-lib  Create dynamic stress library
-  --compute-dynamic-cfs
-                        Compute dynamic dCFS on obs faults
-  --compute-dynamic-cfs-fix-depth
-                        Compute dynamic dCFS at fixed depth
-  --run-dynamic         Create dynamic stress library and Compute dynamic dCFS on obs faults and Compute dynamic dCFS at fixed depth
-  --run-all             Create static and dynamic stress library and Compute static and dynamic dCFS
+```bash
+python docs/examples/quickstart.py --output-dir runs/static
+python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
 ```
 
-2. Import and use classes and functions in .py files
+Run the next command only after preparation creates a new `quickstart.ini`. If preparation fails, choose a new directory to avoid overwriting earlier results.
 
-Replace `case.ini` below with your prepared configuration file.
-
-```
-from dyncfs.cfs_static import *
-
-if __name__ == "__main__":
-    config = CfsConfig()
-    config.read_config("case.ini")
-    create_static_lib(config)
-    compute_static_cfs(config)
+```bash
+python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-```
-from dyncfs.cfs_dynamic import *
+The example puts a 1 km² patch with 1 m of slip at 10 km depth. Three
+receivers at 5 km depth lie 30, 60 and 90 km east of its center. It uses
+friction 0.4 and no pore pressure correction.
 
-if __name__ == "__main__":
-    config = CfsConfig()
-    config.read_config("case.ini")
-    create_dynamic_lib(config)
-    compute_dynamic_cfs_parallel(config)
-```
+| Read this file | Check |
+|---|---|
+| `runs/static/summary.json` | One row per receiver, with normal, shear and Coulomb stress in Pa |
+| `runs/static/results/static/cfs_static_plane1.csv` | Three values near −43.84, −13.18 and −4.40 Pa |
+| `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` | Three finite, nonzero traces with 256 samples each, spaced 0.5 s apart |
+| `runs/dynamic/results/dynamic/stress_ned_dynamic_plane1.csv` | 18 rows, six per receiver in NN, NE, ND, EE, ED, DD order |
 
-**Note on parallel computing** (`compute_dynamic_cfs_parallel`, `compute_dynamic_cfs_fix_depth_parallel`, `run_all_dynamic`, and `processes_num > 1` in the command-line tool):
+Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to check ΔCFS against shear and
+normal stress. Before using your own model, read the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html),
+[stress conventions](https://zhou-jiangcheng.github.io/dyncfs/conventions.html) and [library compatibility notes](https://zhou-jiangcheng.github.io/dyncfs/changelog.html).
+The [Wenchuan](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html) example follows one receiver fault
+through time. The [Ludian](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) example maps peak-to-peak
+ΔCFS at 5 km depth.
 
-- Worker processes are started with the `spawn` method on all platforms (Windows, Linux and macOS), so the calling script **must** put its code under `if __name__ == "__main__":` as in the examples above. Otherwise the workers re-run the script and fail with `RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase`.
-- Each worker process is limited to one BLAS/OpenMP thread (`OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `VECLIB_MAXIMUM_THREADS` are set to 1 only for the workers) to avoid oversubscription. Use `processes_num` to control the CPU usage, e.g. not more than the number of cores allocated by the job scheduler on a cluster.
+# References
 
-# References:
 Wang, R. (1999). A simple orthonormalization method for stable and efficient computation of Green’s functions.  *Bulletin of the Seismological Society of America* ,  *89* (3), 733–741. https://doi.org/10.1785/BSSA0890030733
 
 Wang, R. (2003). Computation of deformation induced by earthquakes in a multi-layered elastic crust—FORTRAN programs EDGRN/EDCMP. Computers & Geosciences, 29(2), 195–207. https://doi.org/10.1016/S0098-3004(02)00111-5
@@ -105,4 +77,4 @@ Wang, R., Heimann, S., Zhang, Y., Wang, H., & Dahm, T. (2017). Complete syntheti
 Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. Geophysical Journal International, ggaf534. https://doi.org/10.1093/gji/ggaf534
 
 # Acknowledgment
-Thanks to Haitao Qin from Tongji University for reporting a bug, which has been fixed in the latest version.
+Thanks to Haitao Qin of Tongji University for reporting a bug.
