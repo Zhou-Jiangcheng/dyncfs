@@ -37,7 +37,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Zhou-Jiangcheng/pygrnwang
-          ref: 0e2682fc62a8d0c0cd1a1afeb39fd60c9717d2be
+          ref: 92188405ac7696623bd1eb0d46e0a18d58950c3d
           path: backend
           persist-credentials: false
       - uses: conda-incubator/setup-miniconda@v4
@@ -56,6 +56,13 @@ jobs:
           python -m pip install -e ./backend
           python -m pip install -e .
           python -m pip check
+          python - <<'PY'
+          from pathlib import Path
+          import pygrnwang
+
+          assert pygrnwang.__version__ == "3.1.1"
+          assert Path(pygrnwang.__file__).resolve().is_relative_to(Path("backend").resolve())
+          PY
           dyncfs --help
       - name: Run regression tests
         run: python -m unittest discover -s tests -v

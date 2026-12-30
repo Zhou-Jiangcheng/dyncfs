@@ -9,7 +9,7 @@ python -c "import sys, dyncfs, pygrnwang; print(sys.executable, dyncfs.__version
 python -m dyncfs.main --help
 ```
 
-For DynCFS 3.1.0 use pygrnwang 3.1.0 or later. If the module and CLI
+For DynCFS 3.1.1 use pygrnwang 3.1.1 or later. If the module and CLI
 appear to use different installations, inspect the paths printed above
 and use `python -m dyncfs.main` from the intended environment. Check
 `green_lib_info.json` in `grn_s/`, `grn_d/qseis/` or `grn_d/qssp/`.

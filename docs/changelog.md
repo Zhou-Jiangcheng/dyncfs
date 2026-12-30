@@ -1,8 +1,8 @@
 # Version changes and existing calculations
 
-## 3.1.0
+## 3.1.1
 
-Use pygrnwang 3.1.0 or later. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
+Use pygrnwang 3.1.1 or later. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
 
 ### Decide what to recompute
 

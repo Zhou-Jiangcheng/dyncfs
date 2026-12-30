@@ -49,8 +49,8 @@ print(static)
 print(np.max(np.abs(dyn), axis=1))
 ```
 
-下表来自 Windows 11 下使用 Python 3.12.12、NumPy 1.26.4、DynCFS 3.1.0
-和 pygrnwang 3.1.0（`0e2682f`）的实算。EDGRN2/EDCMP2 和 QSEIS2025 库均为此次新建。
+下表来自 Windows 11 下使用 Python 3.12.12、NumPy 1.26.4、DynCFS 3.1.1
+和 pygrnwang 3.1.1（`9218840`）的实算。EDGRN2/EDCMP2 和 QSEIS2025 库均为此次新建。
 
 | 距离（km） | 静态法向应力（Pa） | 静态剪切应力（Pa） | 静态 ΔCFS（Pa） | 动态 ΔCFS 绝对峰值（Pa） |
 |---:|---:|---:|---:|---:|
@@ -95,13 +95,13 @@ np.testing.assert_allclose(read("cfs"), expected, rtol=1e-10, atol=1e-7)
 两例图件来自 DynCFS 和 pygrnwang 3.0.0 的计算，当时完成了静态计算、动态建库和全网格动态合成。
 下表中的两组对比均**复用存档的 QSEIS2025 库**，重新计算全部 1,825,792 个动态 ΔCFS 样本。
 这样可以单独比较读取和合成步骤的变化。重新生成两例的大型格林函数库还可能带来其他差异。
-第一组对比使用旧后端作为对照。实际安装时，请使用 pygrnwang 3.1.0 或更新版本。
+第一组对比使用旧后端作为对照。实际安装时，请使用 pygrnwang 3.1.1 或更新版本。
 
 | 对比项目 | 汶川 | 鲁甸 |
 |---|---:|---:|
 | 固定 pygrnwang 3.0.2，比较 DynCFS 3.0.2 与修复后的合成算法，ΔCFS 的最大绝对差 | 13,926.66 Pa | 1,786.05 Pa |
 | 上述对比的全网格相对 L2 差异 | 0.0391% | 0.0283% |
-| 固定 DynCFS 3.1.0，将 pygrnwang 从 3.0.2 更新至 `0e2682f` 后，ΔCFS 的最大绝对差 | 1.199 Pa | 0.723 Pa |
+| 固定 DynCFS 3.1.1，将 pygrnwang 从 3.0.2 更新至 `9218840` 后，ΔCFS 的最大绝对差 | 1.199 Pa | 0.723 Pa |
 | 上述 pygrnwang 更新后，NED 应力张量单个分量的最大绝对差 | 2.218 Pa | 3.020 Pa |
 
 相对 L2 差异的分子是全部接收点、全部时刻的新旧差值的 L2 范数，分母为旧结果的 L2 范数。

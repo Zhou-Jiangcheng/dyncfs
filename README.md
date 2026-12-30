@@ -10,7 +10,7 @@ dynamic stress or QSSP2020 for a spherical Earth.
 
 # Installation
 
-DynCFS 3.1.0 requires Python 3.9+, pygrnwang 3.1.0+ and Matplotlib 3.9.2+.
+DynCFS 3.1.1 requires Python 3.9+, pygrnwang 3.1.1+ and Matplotlib 3.9.2+.
 To run the examples from source, start in the directory that will contain
 both repositories. Use an activated environment with a working
 `gfortran` for the backend. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html)
@@ -26,7 +26,7 @@ python -m dyncfs.main --help
 ```
 
 If both versions are available on your package index, you can instead run
-`python -m pip install "dyncfs>=3.1.0"`. For bulk library creation on Linux
+`python -m pip install "dyncfs>=3.1.1"`. For bulk library creation on Linux
 and macOS, use the editable backend installation above. Examples require
 the DynCFS source checkout.
 
