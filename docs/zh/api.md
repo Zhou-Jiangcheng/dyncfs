@@ -117,7 +117,7 @@ print(shapes, source.shape)
 
 | 接口 | 用途与检查方法 |
 |---|---|
-| {py:obj}`create_dynamic_lib <dyncfs.cfs_dynamic.create_dynamic_lib>` | 按 `use_spherical` 选择 QSEIS2025 或 QSSP2020，分别写入 `grn_d/qseis/` 或 `grn_d/qssp/`。 |
+| {py:obj}`create_dynamic_lib <dyncfs.cfs_dynamic.create_dynamic_lib>` | 按 `use_spherical` 选择 QSEIS2027 或 QSSP2027，在 `grn_d/qseis/` 或 `grn_d/qssp/` 直接写入 `float32` 二进制应力基响应。`receiver_depth_batch_size` 可限制单次计算的接收深度数。 |
 | {py:obj}`compute_dynamic_cfs_sequential <dyncfs.cfs_dynamic.compute_dynamic_cfs_sequential>` | 逐点计算接收面并汇总到 `results/dynamic/`。每个接收点在 ΔCFS 文件占一行，在应力张量文件连续占六行。 |
 | {py:obj}`compute_dynamic_cfs_parallel <dyncfs.cfs_dynamic.compute_dynamic_cfs_parallel>` | 使用 `processes_num` 个进程并行计算接收面。输出行按原接收点顺序排列。 |
 | {py:obj}`compute_dynamic_cfs_fix_depth_sequential <dyncfs.cfs_dynamic.compute_dynamic_cfs_fix_depth_sequential>` | 串行计算定深网格，允许单独传入深度、接收机制、经纬度范围及间隔。 |

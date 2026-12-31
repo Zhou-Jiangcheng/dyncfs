@@ -9,7 +9,7 @@ python -c "import sys, dyncfs, pygrnwang; print(sys.executable, dyncfs.__version
 python -m dyncfs.main --help
 ```
 
-For DynCFS 3.1.1 use pygrnwang 3.1.1 or later. If the module and CLI
+For DynCFS 4.0.0 use pygrnwang 4.0.0 or later. If the module and CLI
 appear to use different installations, inspect the paths printed above
 and use `python -m dyncfs.main` from the intended environment. Check
 `green_lib_info.json` in `grn_s/`, `grn_d/qseis/` or `grn_d/qssp/`.
@@ -25,7 +25,8 @@ result directories alone indicate only that configuration parsing ran.
 | Numerical DLL error on Windows | Activate Conda or use `conda run -n ...`; do not call an inactive interpreter directly |
 | Multiprocessing bootstrap RuntimeError | Add a main guard and run from a script |
 | Fixed-depth CLI does no work | The configured depth must be greater than zero |
-| QSSP library provides too few samples | Rebuild in a new directory with enough time for the pre-origin segment |
+| Dynamic backend missing or mismatched | Check `backend` in `green_lib_info.json` against `use_spherical`. Rebuild unmarked or older libraries under a new `path_output`. See [migration](../changelog.md). |
+| QSSP2027 library provides too few samples | Rebuild in a new directory with enough time for the pre-origin segment |
 | Missing P onset warning | Check the travel-time table. The affected receiver skips tail and zero-frequency processing |
 | Missing static tensor during dynamics | Compute matching static results first when `correct_zero_freq=True` |
 | Correction enabled but not applied | Set a justified finite `max_slowness` and a sufficient correction window |

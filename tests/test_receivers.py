@@ -74,7 +74,8 @@ class ReceiverFileTests(unittest.TestCase):
         cfg.obs_delta_lat, cfg.obs_delta_lon = 0.00001, 0.1
         cfg.receiver_mechanism = [0, 90, 0]
         (self.root / "green_lib_info.json").write_text(
-            '{"sampling_num":2,"sampling_interval":1,"wavelet_duration":5}',
+            '{"backend":"qseis2027","waveform_dtype":"float32",'
+            '"sampling_num":2,"sampling_interval":1,"wavelet_duration":5}',
             encoding="utf-8",
         )
         (self.root / "source_plane1.csv").write_text(

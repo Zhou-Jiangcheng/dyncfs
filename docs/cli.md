@@ -32,7 +32,7 @@ For relative paths, use the directory they were written against.
 | `--compute-static-cfs` | Static results on observation faults |
 | `--compute-static-cfs-fix-depth` | Static results on the depth grid |
 | `--run-static` | Build library, compute faults, then enabled depth grid |
-| `--create-dynamic-lib` | Build QSEIS2025 or QSSP2020 stress library |
+| `--create-dynamic-lib` | Build QSEIS2027 or QSSP2027 stress library |
 | `--compute-dynamic-cfs` | Dynamic results on observation faults |
 | `--compute-dynamic-cfs-fix-depth` | Dynamic results on the depth grid |
 | `--run-dynamic` | Build library, compute faults, then enabled depth grid |
@@ -45,7 +45,7 @@ Dynamic computation is sequential for `processes_num=1`, otherwise it uses spawn
 ## Reuse a prepared library
 
 After finishing the [dynamic example](guides/dynamic.md), the following
-command reads the existing QSEIS2025 library and writes the receiver CSVs
+command reads the existing QSEIS2027 library and writes the receiver CSVs
 again. Keep a copy if you want to compare the original CSVs.
 
 ```bash

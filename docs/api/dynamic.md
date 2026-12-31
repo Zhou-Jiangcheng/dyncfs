@@ -4,7 +4,7 @@
 
 Complete the [three-receiver dynamic calculation](../guides/dynamic.md)
 in `runs/dynamic` first. Run this code from the repository root. It reads
-the existing QSEIS2025 library and the second receiver, 60 km from the
+the existing QSEIS2027 library and the second receiver, 60 km from the
 source. Omitting `path_results_each` keeps the single-point calculation
 in memory.
 
@@ -47,7 +47,7 @@ consecutive rows per receiver for the stress tensor. Call builders and
 parallel functions under `if __name__ == "__main__":` in a script.
 
 ```{py:function} dyncfs.cfs_dynamic.create_dynamic_lib(config)
-Prepare and run the backend selected by `config.use_spherical`, convert native output to binary and remove converted text tables. Requires the corresponding executable. The output is `grn_d/qseis/` for QSEIS2025 or `grn_d/qssp/` for QSSP2020, including spectra for QSSP.
+Run the backend selected by `config.use_spherical`. The Fortran executable writes `float32` binary stress kernels directly. Use `config.receiver_depth_batch_size` to limit the number of receiver depths per call. The output is `grn_d/qseis/` for QSEIS2027 or `grn_d/qssp/` for QSSP2027, including spectra for QSSP.
 ```
 
 ```{py:function} dyncfs.cfs_dynamic.compute_dynamic_cfs_sequential(config)
@@ -80,8 +80,8 @@ Create a dynamic library, compute observation faults with the configured worker 
 | `srate_stf` | STF sampling rate in Hz, the reciprocal of the interval in the INI |
 | `static_stress` | Optional six-entry **ENU** static tensor in Pa. Convert a saved NED row with [`static_stress_ned2enz`](science.md) |
 | `max_slowness` | Optional s/km bound used for tail handling or correction |
-| `green_info` | Library metadata dictionary. `None` loads `green_lib_info.json` |
-| `use_spherical` | `False` for QSEIS2025, `True` for QSSP2020 |
+| `green_info` | Metadata for the selected 2027 backend. `None` loads `green_lib_info.json` from the library root. |
+| `use_spherical` | `False` for QSEIS2027, `True` for QSSP2027 |
 | `mu_f`, `B_pore` | Dimensionless friction and pore-pressure coefficients |
 | `path_results_each` | Existing directory for per-point files. `None` disables those saves |
 | `check_finish` | Reuse a matching tensor cache if `True`. The corresponding INI field is `check_finished` |

@@ -22,7 +22,7 @@ print(cfg.obs_inds, cfg.obs_shapes, cfg.receiver_depth_list)
 print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 ```
 
-示例的接收面编号为 1，形状为 `[3, 1]`，深度为 5 km。动态时间窗长 127.5 s，共 256 点。QSEIS2025 的输出选项为 `[0, 0, 0, 1, 0]`，只启用应力。改用自己的模型时，同时修改配置和[输入文件](input-files.md)，指定新的输出目录。
+示例的接收面编号为 1，形状为 `[3, 1]`，深度为 5 km。动态时间窗长 127.5 s，共 256 点。QSEIS2027 的输出选项为 `[0, 0, 0, 1, 0]`，只启用应力。改用自己的模型时，同时修改配置和[输入文件](input-files.md)，指定新的输出目录。
 
 `CfsConfig()` 初始化配置对象，`read_config` 才读取参数。即使只做静态计算，也要保留完整的通用配置节。列表采用 Python 格式，布尔值可写 `True` 或 `False`。Windows 路径建议用正斜杠，不加引号。程序不会自动展开 `~` 和环境变量。相对路径从**运行命令时的工作目录**解析。读取 INI 会创建格林函数库和结果目录，建库之前仍需检查文件内容和几何范围。
 
@@ -40,7 +40,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `source_shapes`、`obs_shapes` | 按编号列表的顺序，为每个面给出 `[沿走向格数, 沿倾向格数]` |
 | `source_ref`、`obs_ref` | 几何与绘图参考点，格式为 `[纬度, 经度]`，单位度 |
 | `earth_model_layer_num` | 预处理时选取的模型数值记录数 |
-| `use_spherical` | 动态求解器开关。`False` 用 QSEIS2025，`True` 用 QSSP2020。静态仍用 EDGRN2 和 EDCMP2 |
+| `use_spherical` | 动态求解器开关。`False` 用 QSEIS2027，`True` 用 QSSP2027。静态仍用 EDGRN2 和 EDCMP2 |
 | `slip_thresh` | 单位 m。正值时将滑动量小于阈值的子断层的滑动量和地震矩置零 |
 | `cut_stf` | 保留的震源时间函数采样点数。小于或等于 0 时保留完整记录 |
 | `correct_zero_freq` | 可选，默认 `False`。启用时从静态张量读取动态零频校正的目标值 |
@@ -80,25 +80,28 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `[time_window] sampling_interval_stf` | 震源时间函数采样间隔，单位 s |
 | `sampling_interval_cfs` | 动态应力采样间隔，单位 s |
 | `sampling_num` | 输出样点数，时间窗长为 `(sampling_num - 1) * sampling_interval_cfs` |
-| `max_frequency` | QSSP2020 最高频率，单位 Hz。缺失或无法解析时取奈奎斯特频率。QSEIS2025 不接收此参数 |
+| `max_frequency` | QSSP2027 最高频率，单位 Hz。缺失或无法解析时取奈奎斯特频率。QSEIS2027 不接收此参数 |
 | `[parallel] processes_num` | 正整数。命令行设置为 1 时串行合成动态应力 |
 | `check_finished` | 复用符合条件的建库结果和匹配的逐点动态应力缓存 |
+| `[dynamic] receiver_depth_batch_size` | 可选正整数，指定单次调用求解器的接收深度数上限。QSEIS2027 的上限为 500 |
+
+两个后端均可合并多个接收深度计算。省略 `receiver_depth_batch_size` 时，QSEIS2027 每批最多计算 500 个深度，QSSP2027 默认将所有接收深度放在一批中。若要降低每个进程的内存占用，可在 `[dynamic]` 节中加入 `receiver_depth_batch_size = 4`。分批不会改变请求的深度网格。该参数在 `default_config=True` 时同样生效。
 
 ## 求解器默认值
 
-`[default_config] default_config=True` 时，程序忽略 `[static]` 和 `[dynamic]` 中的自定义值。下表列出常用默认值。实际计算应针对目标频带和距离检查收敛性。
+`[default_config] default_config=True` 时，程序单独读取接收深度分批参数，其他求解参数采用默认值。下表列出常用默认值。实际计算应针对目标频带和距离检查收敛性。
 
 | 参数 | 默认值及作用 |
 |---|---|
-| `layered`、`wavenumber_sampling_rate` | `True`、12。后者也传给 QSEIS2025，控制波数采样 |
-| `max_slowness` | QSEIS2025 为 `None`，QSSP2020 为 `1/min(非零 Vs)+0.1`，单位 s/km |
-| `anti_alias`、`free_surface` | 0.01、`True`。开启自由表面效应时传入 QSEIS2025 的值为 0，传入 QSSP2020 自由表面过滤参数的值为 1 |
-| `wavelet_duration` | 5 个应力采样间隔，传给 QSSP2020 前转换为秒 |
-| `output_observables` | QSEIS2025 共 5 项，索引 3 启用应力。QSSP2020 共 11 项，索引 5 启用应力 |
+| `layered`、`wavenumber_sampling_rate` | `True`、12。后者也传给 QSEIS2027，控制波数采样 |
+| `max_slowness` | QSEIS2027 为 `None`，QSSP2027 为 `1/min(非零 Vs)+0.1`，单位 s/km |
+| `anti_alias`、`free_surface` | 0.01、`True`。开启自由表面效应时传入 QSEIS2027 的值为 0，传入 QSSP2027 自由表面过滤参数的值为 1 |
+| `wavelet_duration` | 5 个应力采样间隔，传给 QSSP2027 前转换为秒 |
+| `output_observables` | QSEIS2027 共 5 项，索引 3 启用应力。QSSP2027 共 11 项，索引 5 启用应力 |
 | `slowness_int_algorithm`、`slowness_window` | 0、`None`，控制慢度积分 |
 | `eps_estimate_wavenumber`、`source_radius_ratio` | 1e-6、0.05，控制波数截断估计和震源半径比例 |
-| `time_reduction_velo`、`wavelet_type`、`flat_earth_transform` | QSEIS2025 默认关闭折合时间，使用类型 2 子波并开启地球展平 |
-| `time_reduction`、`source_radius` | QSSP2020 起始时间 −20 s，震源半径 0 km。建库时为发震前时段延长记录和频谱时间窗 |
+| `time_reduction_velo`、`wavelet_type`、`flat_earth_transform` | QSEIS2027 默认关闭折合时间，使用类型 2 子波并开启地球展平 |
+| `time_reduction`、`source_radius` | QSSP2027 起始时间 −20 s，震源半径 0 km。建库时为发震前时段延长记录和频谱时间窗 |
 | `turning_point_filter`、`turning_point_d1`、`turning_point_d2` | 0、0、0 |
 | `gravity_fc`、`gravity_harmonic`、`physical_dispersion` | 0、0、0 |
 | `cal_sph`、`cal_tor` | 1、1，计算球型和环型分量 |
@@ -106,7 +109,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 
 ## 自定义求解器
 
-使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面截取汶川配置的求解器设置，其中五项输出开关适用于 QSEIS2025。切换到 QSSP2020 时请改用十一项开关，并设置正的慢度上限。
+使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面截取汶川配置的求解器设置，其中五项输出开关适用于 QSEIS2027。切换到 QSSP2027 时请改用十一项开关，并设置正的慢度上限。
 
 ```{literalinclude} ../../examples/wenchuan/wenchuan.ini
 :language: ini

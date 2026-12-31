@@ -5,12 +5,18 @@
 Compute static and dynamic Coulomb failure stress changes (ΔCFS) on receiver
 faults or a grid at fixed depth. DynCFS combines finite-fault slip and source
 time functions with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang)
-Green's functions. Use EDGRN2/EDCMP2 for static stress, QSEIS2025 for layered
-dynamic stress or QSSP2020 for a spherical Earth.
+Green's functions. Use EDGRN2/EDCMP2 for static stress, QSEIS2027 for layered
+dynamic stress (`use_spherical=False`) or QSSP2027 for a spherical Earth
+(`use_spherical=True`).
+
+Both dynamic backends compute multiple receiver depths together and write
+`float32` binary Green's functions directly. To migrate from QSEIS2025 or
+QSSP2020, keep your original results, set `path_output` to a new directory
+and rebuild the dynamic library. See the [migration guide](docs/changelog.md).
 
 # Installation
 
-DynCFS 3.1.1 requires Python 3.9+, pygrnwang 3.1.1+ and Matplotlib 3.9.2+.
+DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+.
 To run the examples from source, start in the directory that will contain
 both repositories. Use an activated environment with a working
 `gfortran` for the backend. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html)
@@ -26,7 +32,7 @@ python -m dyncfs.main --help
 ```
 
 If both versions are available on your package index, you can instead run
-`python -m pip install "dyncfs>=3.1.1"`. For bulk library creation on Linux
+`python -m pip install "dyncfs>=4.0.0" "pygrnwang>=4.0.0"`. For bulk library creation on Linux
 and macOS, use the editable backend installation above. Examples require
 the DynCFS source checkout.
 

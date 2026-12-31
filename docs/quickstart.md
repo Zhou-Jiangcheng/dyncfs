@@ -49,7 +49,7 @@ The plot divides pascals by 1,000. Negative ΔCFS means the stress change oppose
 
 ## 3. Compute a dynamic history
 
-Use the same geometry in a **new** directory. `--prepare-only` writes the inputs and configuration. The second command builds the QSEIS2025 library, then computes the three time series.
+Use the same geometry in a **new** directory. `--prepare-only` writes the inputs and configuration. The second command builds the QSEIS2027 library, then computes the three time series.
 
 ```bash
 python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
@@ -76,7 +76,7 @@ print(peaks, "Pa")
 print(cfs[1, 40], "Pa at 60 km, 20 s")
 ```
 
-Each row spans 0–127.5 s at 0.5 s intervals. The three absolute peaks are about **1,345, 808 and 833 Pa**. Every receiver has six tensor rows in the order NN, NE, ND, EE, ED, DD. The CLI writes the arrays without the static tutorial's plot or summary.
+Each row spans 0–127.5 s at 0.5 s intervals. For a scale check, the [QSEIS2027 validation run](validation.md) gave absolute peaks of about **1,345, 808 and 833 Pa**. Every receiver has six tensor rows in the order NN, NE, ND, EE, ED, DD. The CLI writes the arrays without the static tutorial's plot or summary.
 
 These small grids test execution. Check the [dynamic workflow](guides/dynamic.md), [units and scaling](conventions.md) and [validation results](validation.md) before changing the model or comparing final amplitudes.
 

@@ -1,12 +1,7 @@
 import os
-import platform
 import copy
 from typing import Union
 
-if platform.system() == "Windows":
-    platform_exec = "exe"
-else:
-    platform_exec = "bin"
 import configparser
 import ast
 
@@ -72,10 +67,6 @@ class CfsConfig(object):
         self.path_green_dynamic: str = None  # type: ignore
         self.path_output_results_static: str = None  # type: ignore
         self.path_output_results_dynamic: str = None  # type: ignore
-        # self.path_bin_edgrn: str = None  # type: ignore
-        # self.path_bin_edcmp: str = None  # type: ignore
-        # self.path_bin_qseis: str = None  # type: ignore
-        # self.path_bin_qssp: str = None  # type: ignore
 
         # edgrn2
         self.static_source_depth_range: Union[list[float], np.ndarray] = None  # type: ignore
@@ -93,9 +84,10 @@ class CfsConfig(object):
         self.lam: float = None  # type: ignore
         self.mu: float = None  # type: ignore
 
-        # qseis2025
+        # QSEIS2027
         self.event_depth_list: list[float] = None  # type: ignore # also in qssp
         self.receiver_depth_list: list[float] = None  # type: ignore   # also in qssp
+        self.receiver_depth_batch_size = None
         self.time_window: float = None  # type: ignore  # also in qssp
         # the following variables will be set by func self.set_default()
         self.max_slowness: float = None  # type: ignore # also in qssp
@@ -112,7 +104,7 @@ class CfsConfig(object):
         self.wavelet_type: int = None  # type: ignore
         self.flat_earth_transform: bool = None  # type: ignore
 
-        # qssp2020
+        # QSSP2027
         # the following variables will be set by func self.set_default()
         self.time_reduction: float = None  # type: ignore
         self.spec_time_window: float = None  # type: ignore
@@ -154,27 +146,6 @@ class CfsConfig(object):
             self.path_output, "results", "dynamic"
         )
         os.makedirs(self.path_output_results_dynamic, exist_ok=True)
-        # self.path_bin_edgrn = os.path.join(
-        #     os.path.dirname(os.path.abspath(__file__)),
-        #     "exec",
-        #     "edgrn2.%s" % platform_exec,
-        # )
-        # self.path_bin_edcmp = os.path.join(
-        #     os.path.dirname(os.path.abspath(__file__)),
-        #     "exec",
-        #     "edcmp2.%s" % platform_exec,
-        # )
-        # self.path_bin_qseis = os.path.join(
-        #     os.path.dirname(os.path.abspath(__file__)),
-        #     "exec",
-        #     "qseis2025.%s" % platform_exec,
-        # )
-        # self.path_bin_qssp = os.path.join(
-        #     os.path.dirname(os.path.abspath(__file__)),
-        #     "exec",
-        #     "qssp2020.%s" % platform_exec,
-        # )
-
         # [input_addition]
         self.optimal_type = int(config["input_addition"]["optimal_type"])
         if self.optimal_type == 1 or self.optimal_type == 2:
@@ -330,9 +301,18 @@ class CfsConfig(object):
         self.static_delta_dist = self.grn_delta_dist
         self.static_obs_depth_list = obs_depth_list
 
-        # qseis2025/qssp2020
+        # QSEIS2027/QSSP2027
         self.event_depth_list = event_depth_list
         self.receiver_depth_list = obs_depth_list
+        # Batch size controls memory use independently of the physical defaults.
+        self.receiver_depth_batch_size = config.getint(
+            "dynamic", "receiver_depth_batch_size", fallback=None
+        )
+        size = self.receiver_depth_batch_size
+        if size is not None and (size < 1 or (not self.use_spherical and size > 500)):
+            raise ValueError(
+                "receiver_depth_batch_size must be positive and at most 500 for QSEIS2027"
+            )
 
         if config["default_config"].getboolean("default_config"):
             self.default_config = True
@@ -351,7 +331,7 @@ class CfsConfig(object):
                 self.lam = float(config["static"]["lam"])
                 self.mu = float(config["static"]["mu"])
 
-            # both in qseis2025 and qssp2020
+            # both in QSEIS2027 and QSSP2027
             try:
                 self.max_slowness = float(config["dynamic"]["max_slowness"])
             except:
@@ -363,7 +343,7 @@ class CfsConfig(object):
                 config["dynamic"]["output_observables"]
             )
 
-            # qseis2025
+            # QSEIS2027
             self.slowness_int_algorithm = int(
                 config["dynamic"]["slowness_int_algorithm"]
             )
@@ -383,7 +363,7 @@ class CfsConfig(object):
                 "flat_earth_transform"
             )
 
-            # qssp2020
+            # QSSP2027
             self.time_reduction = float(config["dynamic"]["time_reduction"])
             self.spec_time_window = self.time_window
             self.source_radius = float(config["dynamic"]["source_radius"])
@@ -468,7 +448,7 @@ class CfsConfig(object):
             self.lam = 30516224000
             self.mu = 33701888000
 
-        # both qseis2025 and qssp2020
+        # both QSEIS2027 and QSSP2027
         if self.use_spherical:
             nd_model = read_nd(self.path_nd, with_Q=True)
             # vp_max = np.max(nd_model[:, 1])  # km/s
@@ -487,7 +467,7 @@ class CfsConfig(object):
             self.output_observables = [0 for _ in range(5)]
             self.output_observables[3] = 1
 
-        # qseis2025
+        # QSEIS2027
         self.slowness_int_algorithm = 0
         self.eps_estimate_wavenumber = 1e-6
         self.source_radius_ratio = 0.05
@@ -496,7 +476,7 @@ class CfsConfig(object):
         self.wavelet_type = 2
         self.flat_earth_transform = True
 
-        # qssp2020
+        # QSSP2027
         self.time_reduction = -20
         self.spec_time_window = self.time_window
         self.source_radius = 0

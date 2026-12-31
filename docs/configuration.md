@@ -26,7 +26,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 ```
 
 For this input, expect plane 1 with shape `[3, 1]` and depth 5 km,
-256 samples over 127.5 s, and `[0, 0, 0, 1, 0]` for QSEIS2025.
+256 samples over 127.5 s, and `[0, 0, 0, 1, 0]` for QSEIS2027.
 When adapting it, edit the generated INI and [input files](input-files.md)
 together. Choose a new `path_output` before changing the model.
 
@@ -54,7 +54,7 @@ directories. It does not comprehensively validate input geometry.
 | `source_shapes`, `obs_shapes` | One `[n_strike, n_dip]` per selected plane |
 | `source_ref`, `obs_ref` | Reference latitude/longitude in degrees for geometry and plotting |
 | `earth_model_layer_num` | Model selection count forwarded to preprocessing |
-| `use_spherical` | False: QSEIS2025; True: QSSP2020 for dynamic stress |
+| `use_spherical` | False: QSEIS2027; True: QSSP2027 for dynamic stress |
 | `slip_thresh` | Slip threshold in m; positive values zero smaller slip/moment |
 | `cut_stf` | Number of STF samples retained; values ≤0 disable truncation |
 | `correct_zero_freq` | Optional boolean, default False; use static tensors for dynamic correction |
@@ -122,23 +122,30 @@ edit the INI and read it again when changing library geometry.
 | `[time_window] sampling_interval_stf` | STF sample interval, s |
 | `sampling_interval_cfs` | Dynamic sample interval, s |
 | `sampling_num` | Number of dynamic output samples |
-| `max_frequency` | QSSP2020 maximum frequency, Hz; missing/unparseable value uses Nyquist |
+| `max_frequency` | QSSP2027 maximum frequency, Hz; missing/unparseable value uses Nyquist |
 | `[parallel] processes_num` | Positive process count; 1 selects sequential dynamic synthesis |
 | `check_finished` | Reuse eligible backend outputs and matching dynamic stress caches |
+| `[dynamic] receiver_depth_batch_size` | Optional positive integer. Maximum receiver depths per solver call, up to 500 for QSEIS2027. |
+
+Both backends share work across receiver depths. Leave `receiver_depth_batch_size`
+out to use up to 500 depths for QSEIS2027 or all requested depths for QSSP2027.
+To reduce memory per worker, add `receiver_depth_batch_size = 4` to the
+`[dynamic]` section, for example. This preserves the requested depth grid.
+The option also applies when `default_config=True`.
 
 The time window is `(sampling_num-1)*sampling_interval_cfs`.
-`max_frequency` is not forwarded to the QSEIS2025 builder.
+`max_frequency` is not forwarded to the QSEIS2027 builder.
 
 ## Solver defaults
 
 With `[default_config] default_config=True`, the parser calls
-`set_default()` and ignores custom `[static]` and `[dynamic]` values.
+`set_default()` and uses the following solver settings. The optional depth batch size is read separately.
 
 | Setting | Default |
 |---|---|
-| Static `wavenumber_sampling_rate` | 12; also forwarded to QSEIS2025 |
+| Static `wavenumber_sampling_rate` | 12; also forwarded to QSEIS2027 |
 | Static `layered` | True |
-| `max_slowness` | None for QSEIS2025; `1/min(nonzero Vs)+0.1` s/km for QSSP2020 |
+| `max_slowness` | None for QSEIS2027; `1/min(nonzero Vs)+0.1` s/km for QSSP2027 |
 | `anti_alias`, `free_surface` | 0.01, True |
 | `wavelet_duration` | 5 CFS samples; converted to seconds for QSSP |
 | `output_observables` | QSEIS: `[0,0,0,1,0]`; QSSP: 11 entries with index 5 enabled |
@@ -160,15 +167,13 @@ With `[default_config] default_config=True`, the parser calls
 
 Check convergence by refining the library grid and sampling interval
 for your source and receivers. DynCFS maps `free_surface=True` to 0 in
-QSEIS2025 and 1 in the QSSP2020 free-surface filter. With a negative
+QSEIS2027 and 1 in the QSSP2027 free-surface filter. With a negative
 QSSP start, the builder extends the native window and reserves at least
 that much time in the spectrum.
 
 ## Custom solver settings
 
-With `default_config=False`, provide all settings shown in the bundled
-`[static]` and `[dynamic]` sections, including those for the other dynamic
-backend: the parser reads both groups.
+With `default_config=False`, provide settings for both dynamic backends and the static solver as in the bundled INI. The receiver depth batch size remains optional.
 
 For static `layered=False`, supply Lamé parameters `lam` and `mu` in Pa.
 The library wrapper still prepares and invokes EDGRN before EDCMP.
@@ -177,7 +182,7 @@ For custom dynamics, `max_slowness=None` becomes None and
 with the correct backend-specific list length.
 
 The following settings come from the Wenchuan INI. Its five-entry
-observable list selects QSEIS2025 stress. For QSSP2020, use the
+observable list selects QSEIS2027 stress. For QSSP2027, use the
 eleven-entry list and a positive `max_slowness` in s/km.
 
 ```{literalinclude} ../examples/wenchuan/wenchuan.ini

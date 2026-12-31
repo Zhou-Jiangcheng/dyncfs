@@ -18,16 +18,16 @@ import pandas as pd
 from scipy import signal
 from tqdm import tqdm
 
-from pygrnwang.create_qssp2020_bulk import (
-    pre_process_qssp2020,
-    create_grnlib_qssp2020_parallel,
+from pygrnwang.create_qssp2027_bulk import (
+    pre_process_qssp2027,
+    create_grnlib_qssp2027_parallel,
 )
-from pygrnwang.read_qssp2020 import seek_qssp2020
-from pygrnwang.create_qseis2025_bulk import (
-    pre_process_qseis2025,
-    create_grnlib_qseis2025_parallel,
+from pygrnwang.read_qssp2027 import seek_qssp2027
+from pygrnwang.create_qseis2027_bulk import (
+    pre_process_qseis2027,
+    create_grnlib_qseis2027_parallel,
 )
-from pygrnwang.read_qseis2025 import get_sorted_grid_params, seek_qseis2025
+from pygrnwang.read_qseis2027 import seek_qseis2027
 from pygrnwang.focal_mechanism import plane2nd, check_convert_fm, mt2plane
 from pygrnwang.signal_process import resample
 
@@ -50,13 +50,42 @@ from .utils import (
 )
 
 
+def _check_backend(info, use_spherical):
+    expected = "qssp2027" if use_spherical else "qseis2027"
+    if info.get("backend") != expected or info.get("waveform_dtype") != "float32":
+        raise ValueError(
+            f"Expected a {expected} float32 library, found "
+            f"{info.get('backend', 'an unmarked library')}. Rebuild in a new output directory."
+        )
+
+
 def create_dynamic_lib(config: CfsConfig):
+    """Build native float32 stress kernels for all requested receiver depths."""
+    flags = config.output_observables
+    count, stress = (11, 5) if config.use_spherical else (5, 3)
+    if flags is None or len(flags) != count or flags[stress] != 1:
+        raise ValueError(
+            f"output_observables must have {count} flags with stress enabled at index {stress}"
+        )
+    # Preprocessing rewrites the metadata. Reject legacy files before that happens.
+    metadata = os.path.join(config.path_green_dynamic, "green_lib_info.json")
+    if os.path.isfile(metadata):
+        with open(metadata, encoding="utf-8") as stream:
+            previous = json.load(stream)
+        _check_backend(previous, config.use_spherical)
+        if config.use_spherical and previous.get("basis_mode") != "spgrn":
+            raise ValueError("Use a new output directory for the compact QSSP2027 basis.")
+    elif os.path.isdir(config.path_green_dynamic) and os.listdir(config.path_green_dynamic):
+        raise ValueError("Nonempty library without metadata. Use a new output directory.")
+
     s = datetime.datetime.now()
     if config.use_spherical:
         dt = config.sampling_interval_cfs
         lead = _qssp_lead_samples(config.time_reduction, dt)
         native_window = config.time_window + lead * dt
-        pre_process_qssp2020(
+        pre_process_qssp2027(
+            basis_mode="spgrn",
+            receiver_depth_batch_size=config.receiver_depth_batch_size,
             processes_num=config.processes_num,
             path_green=config.path_green_dynamic,
             event_depth_list=config.event_depth_list,
@@ -87,7 +116,7 @@ def create_dynamic_lib(config: CfsConfig):
             earth_model_layer_num=config.earth_model_layer_num,
             physical_dispersion=config.physical_dispersion,
         )
-        create_grnlib_qssp2020_parallel(
+        create_grnlib_qssp2027_parallel(
             path_green=config.path_green_dynamic,
             cal_spec=True,
             check_finished=config.check_finished,
@@ -95,14 +124,16 @@ def create_dynamic_lib(config: CfsConfig):
             remove_pd=True,
         )
     else:
-        pre_process_qseis2025(
+        pre_process_qseis2027(
+            receiver_depth_mode="multi",
+            receiver_depth_batch_size=config.receiver_depth_batch_size,
             processes_num=config.processes_num,
             path_green=config.path_green_dynamic,
             event_depth_list=config.event_depth_list,
             receiver_depth_list=config.receiver_depth_list,
             dist_range=config.grn_dist_range,
             delta_dist=config.grn_delta_dist,
-            N_each_group=100,  # less than nrmax in qsglobal.h in qseis_stress_src
+            N_each_group=100,
             time_window=config.time_window,
             sampling_interval=config.sampling_interval_cfs,
             output_observables=config.output_observables,
@@ -120,7 +151,7 @@ def create_dynamic_lib(config: CfsConfig):
             path_nd=config.path_nd,
             earth_model_layer_num=config.earth_model_layer_num,
         )
-        create_grnlib_qseis2025_parallel(
+        create_grnlib_qseis2027_parallel(
             path_green=config.path_green_dynamic,
             check_finished=config.check_finished,
             convert_pd2bin=True,
@@ -131,7 +162,7 @@ def create_dynamic_lib(config: CfsConfig):
 
 
 def _qssp_lead_samples(time_reduction, dt):
-    # pygrnwang 3.1 interpolates fractional shifts. Keep both neighbors of
+    # pygrnwang interpolates fractional shifts. Keep both neighbors of
     # the final sample, snapping only floating point noise at integer offsets.
     offset = -time_reduction * (1 / dt)
     nearest = round(offset)
@@ -159,17 +190,29 @@ def _load_green_info(config):
             f"{config.sampling_num}. Rebuild it in a new directory with the "
             "configured time window, including any pre-origin samples."
         )
+    _check_backend(info, config.use_spherical)
+    if not math.isclose(info["sampling_interval"], config.sampling_interval_cfs, rel_tol=1e-10):
+        raise ValueError("Library sampling interval differs from sampling_interval_cfs.")
     return info
 
 
 def _depth_nodes(depth, grid):
     if grid is None:
         return [(depth, 1.0)]
-    low, high, fraction = get_sorted_grid_params(depth, np.atleast_1d(grid))
-    if fraction <= 1e-4 or low == high:
-        return [(low, 1.0)]
-    if fraction == 1:
+    grid = np.atleast_1d(grid)
+    if not grid.size:
+        raise ValueError("Empty depth grid")
+    if depth <= grid[0]:
+        return [(grid[0], 1.0)]
+    if depth >= grid[-1]:
+        return [(grid[-1], 1.0)]
+    index = np.searchsorted(grid, depth)
+    low, high = grid[index - 1], grid[index]
+    if high == depth:
         return [(high, 1.0)]
+    fraction = (depth - low) / (high - low)
+    if fraction <= 1e-4:
+        return [(low, 1.0)]
     return [(low, 1 - fraction), (high, fraction)]
 
 
@@ -192,7 +235,7 @@ def _interpolated_stress(
     distance, azimuth, mechanism, n_samples,
 ):
     """Remove each node's own pre-P baseline before trilinear interpolation."""
-    seek = seek_qssp2020 if use_spherical else seek_qseis2025
+    seek = seek_qssp2027 if use_spherical else seek_qseis2027
     rate = 1 / info["sampling_interval"]
     src = _depth_nodes(source_depth, info.get("event_depth_list"))
     rec = _depth_nodes(obs_depth, info.get("receiver_depth_list"))
@@ -219,7 +262,8 @@ def _interpolated_stress(
             interpolate_type=0,
         )
         # Discard QSSP's trailing shift padding, not physical post-origin samples.
-        trace = trace[:, :n_samples]
+        # Accumulate unit-moment stresses in double precision before STF scaling.
+        trace = np.asarray(trace[:, :n_samples], dtype=np.float64)
         if arrivals is None:
             arrivals = {}
         p = arrivals.get("p_onset")
@@ -258,7 +302,7 @@ def synthesize_dynamic_stress(
 ):
     """
     :param path_green: Root directory of Green's function library created
-                       by create_grnlib_qssp2020_*.
+                       by the QSEIS2027 or QSSP2027 builder.
     :param source_array: 2D numpy array, each line contains
                         [lat(deg), lon(deg), depth(km), strike(deg), dip(deg), rake(deg),
                         length_strike(km), length_dip(km), slip(m), m0(Nm),
@@ -276,6 +320,7 @@ def synthesize_dynamic_stress(
     if green_info is None:
         with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
             green_info = json.load(fr)
+    _check_backend(green_info, use_spherical)
     sampling_num = _output_samples(green_info, use_spherical)
     srate_cfs = 1 / green_info["sampling_interval"]
 
@@ -387,7 +432,7 @@ def stress_cache_signature(
     """
     source_array = np.ascontiguousarray(source_array, dtype=np.float64)
     return {
-        "synthesis_version": 3,
+        "synthesis_version": 4,
         "path_green": os.path.abspath(path_green),
         "green_info_sha1": hashlib.sha1(
             json.dumps(green_info, sort_keys=True, default=str).encode()
@@ -520,7 +565,7 @@ def cal_cfs_dynamic_single_point_fm(
 ):
     """
     :param path_green: Root directory of Green's function library created
-                       by create_grnlib_qssp2020_*.
+                       by the QSEIS2027 or QSSP2027 builder.
     :param source_array: 2D numpy array, each line contains
                         [lat(deg), lon(deg), depth(km), strike(deg), dip(deg), rake(deg),
                         length_strike(km), length_dip(km), slip(m), m0(Nm),
@@ -647,7 +692,7 @@ def cal_cfs_dynamic_single_point_opt_rake(
 ):
     """
     :param path_green: Root directory of Green's function library created
-                       by create_grnlib_qssp2020_*.
+                       by the QSEIS2027 or QSSP2027 builder.
     :param source_array: 2D numpy array, each line contains
                         [lat(deg), lon(deg), depth(km), strike(deg), dip(deg), rake(deg),
                         length_strike(km), length_dip(km), slip(m), m0(Nm),
@@ -809,7 +854,7 @@ def cal_cfs_dynamic_single_point_oop(
 ):
     """
     :param path_green: Root directory of Green's function library created
-                       by create_grnlib_qssp2020_*.
+                       by the QSEIS2027 or QSSP2027 builder.
     :param source_array: 2D numpy array, each line contains
                         [lat(deg), lon(deg), depth(km), strike(deg), dip(deg), rake(deg),
                         length_strike(km), length_dip(km), slip(m), m0(Nm),

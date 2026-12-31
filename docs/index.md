@@ -1,77 +1,83 @@
-# Static and Dynamic Coulomb Stress Changes
+# DynCFS documentation ({sub-ref}`release`)
 
-```{raw} html
-<p class="hero-kicker">DynCFS · computational seismology</p>
-<p class="hero-copy">Compute how a rupture changes normal stress, shear stress and Coulomb failure stress (ΔCFS) on another fault or at a chosen depth.</p>
+```{figure} _static/dyncfs.svg
+:alt: DynCFS
+:align: center
+:width: 52%
+:target: https://github.com/Zhou-Jiangcheng/dyncfs
+
+Compute static and dynamic Coulomb failure stress changes on receiver faults or a fixed-depth grid.
 ```
 
-::::{grid} 1 1 3 3
+::::{grid} 1 1 2 3
 :gutter: 3
 
-:::{grid-item-card} Run a first calculation
-:link: quickstart
-:link-type: doc
+:::{grid-item-card} Getting started
 
-Calculate static and dynamic stress at three receivers and check the values in pascals.
+- [Installation](installation.md)
+- [Three-receiver example](quickstart.md)
+- [Input files](input-files.md)
+- [Configuration](configuration.md)
+- [Components, units and time](conventions.md)
+- [Command line](cli.md)
 :::
 
-:::{grid-item-card} Prepare a rupture model
-:link: input-files
-:link-type: doc
+:::{grid-item-card} User guide
 
-Set patch geometry, slip, seismic moment and the sampling of each source time function.
+- [Static stress](guides/static.md)
+- [Dynamic stress](guides/dynamic.md)
+- [Output files](guides/outputs.md)
+- [Parallel runs](guides/parallel.md)
+- [Plotting](guides/plotting.md)
+- [Troubleshooting](guides/troubleshooting.md)
 :::
 
-:::{grid-item-card} Read a time series
-:link: guides/outputs
-:link-type: doc
+:::{grid-item-card} Reference
 
-Find the receiver row, tensor component and time corresponding to a CSV entry.
+- [Python API](api/index.md)
+- [Validation](validation.md)
+- [Release notes and migration](changelog.md)
+- [Development](development.md)
+- [References](references.md)
+- [Source on GitHub](https://github.com/Zhou-Jiangcheng/dyncfs)
 :::
 ::::
 
-## Choose a calculation
+For [static stress](guides/static.md), EDGRN2 and EDCMP2 use patch area and slip. For [dynamic stress](guides/dynamic.md), supply the seismic moment and source time function. Choose **QSEIS2027** for a layered half-space or **QSSP2027** for a spherical Earth. When upgrading, [rebuild dynamic libraries](changelog.md) in a fresh directory.
 
-- For a final static change, use [EDGRN2 and EDCMP2](guides/static.md). Static stress depends on patch area and slip.
-- For a time history, use [QSEIS2025 or QSSP2020](guides/dynamic.md). Dynamic stress depends on moment and the source time function. Check the [time and stress conventions](conventions.md) before comparing the two calculations.
-- For a receiver fault with known mechanisms, follow the [Wenchuan example](cases/wenchuan.md). For a regional map at one depth, use the [Ludian example](cases/ludian.md).
-
-Reusing an existing library? Check the [version changes](changelog.md) before starting a long calculation.
+The [Wenchuan example](cases/wenchuan.md) resolves stress on a known receiver fault. The [Ludian example](cases/ludian.md) maps stress changes at a fixed depth.
 
 ```{toctree}
-:maxdepth: 2
 :caption: Getting started
+:hidden:
+:maxdepth: 1
 
-installation
-quickstart
+Installation <installation>
+Three-receiver example <quickstart>
+Input files <input-files>
+Configuration <configuration>
+Conventions <conventions>
+Command line <cli>
 ```
 
 ```{toctree}
-:maxdepth: 2
 :caption: User guide
+:hidden:
+:maxdepth: 1
 
-configuration
-input-files
-conventions
-guides/index
-cli
+Workflows <guides/index>
+Wenchuan earthquake <cases/wenchuan>
+Ludian earthquake <cases/ludian>
 ```
 
 ```{toctree}
-:maxdepth: 2
-:caption: Earthquake examples
-
-cases/wenchuan
-cases/ludian
-```
-
-```{toctree}
-:maxdepth: 2
 :caption: Reference
+:hidden:
+:maxdepth: 1
 
-api/index
-validation
-changelog
-development
-references
+Python API <api/index>
+Validation <validation>
+Release notes <changelog>
+Development <development>
+References <references>
 ```

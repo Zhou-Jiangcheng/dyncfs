@@ -56,7 +56,25 @@ print(static)
 print(np.max(np.abs(dyn), axis=1))
 ```
 
-These results were measured on Windows 11 with Python 3.12.12, NumPy
+### DynCFS 4.0.0 results
+
+On Windows 11 with Python 3.12.13, NumPy 2.5.3 and pygrnwang 4.0.0,
+the largest absolute change in static ΔCFS from the archived 3.1.1 run
+was 1.42 × 10⁻¹⁴ Pa. The new QSEIS2027 histories have a relative L2
+difference of 0.01075% from the archived QSEIS2025 histories. Peak times
+are unchanged. Here and below the relative L2 difference is the norm of
+the difference divided by the norm of the reference, over all receivers
+and samples.
+
+| Distance (km) | Static ΔCFS (Pa) | Absolute dynamic peak (Pa) | Peak time (s) |
+|---:|---:|---:|---:|
+| 30 | −43.83728 | 1,344.6627 | 11.5 |
+| 60 | −13.17540 | 808.3623 | 21.5 |
+| 90 | −4.39766 | 833.4467 | 30.5 |
+
+### Historical reference
+
+The earlier baseline was measured on Windows 11 with Python 3.12.12, NumPy
 1.26.4, DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `bdf4d2a`), using new
 EDGRN2/EDCMP2 and QSEIS2025 libraries.
 
@@ -72,9 +90,47 @@ magnitude of a negative pulse. The tolerances in the Python block apply
 only to the arithmetic identity within one run. Cross-platform and
 cross-solver comparisons require separate checks.
 
+## Verify both 2027 backends
+
+Set `DYNCFS_TEST_SOLVERS=1` before running the tests to include real builds
+in temporary directories. In PowerShell, use the following commands.
+
+```powershell
+$env:DYNCFS_TEST_SOLVERS = "1"
+python -m unittest discover -s tests -v
+```
+
+The native tests compute stress at 3 and 7 km depth for a 10 km source.
+They independently reconstruct the 5 km response from the unshifted
+traces, apply the pre-P correction, rotate the tensor into NED coordinates
+and project traction onto the receiver plane. For QSSP2027, the −20 s
+start adds five native samples at 4 s spacing. All 32 requested samples
+are retained after alignment.
+
+A separate migration check used the same pygrnwang 4.0.0 installation
+with the pre-migration DynCFS code (`6e79fd3`) and the new code.
+It combined two source mechanisms and evaluated six geometries at
+receiver depths of 3, 5 and 7 km, with friction 0.4 and Skempton coefficient
+0.25. The QSSP runs used the full Wenchuan input model, a 252 s spectral
+window, a 0.0625 Hz cutoff and a 0.3 s/km slowness limit.
+
+| Reference → comparison | Relative L2 difference in ΔCFS |
+|---|---:|
+| QSEIS2025 → QSEIS2027, 64 samples at 0.5 s | 0.00619% |
+| QSSP2020 → QSSP2027, harmonic settings 6,000 / 25,000 | 0.000870% |
+| QSSP2027, raising the minimum degree from 6,000 to 9,000 | 0.0000753% |
+| QSSP2027, compact → full stress basis, settings 60 / 800 | 0.0000193% |
+| QSSP2027, combined → separate receiver depths, settings 60 / 800 | 0% |
+
+**Check harmonic convergence.** With `min_harmonic=60` and `max_harmonic=800`,
+the QSSP2020 and QSSP2027 ΔCFS histories differed by 52.49%. This small
+test grid checks the interface. Use the default degree settings as a
+starting point and check convergence for the distances and frequencies
+of the intended calculation.
+
 ## Check the two earthquake examples
 
-| Calculation | Grid and samples | Check on the supplied inputs |
+| Calculation | Grid and samples | Historical result with the supplied inputs |
 |---|---|---|
 | [Wenchuan](cases/wenchuan.md) plane 5 | 102 × 1,024 at 0.5 s | At 22 s, 25 of 51 cells in the lower half exceed +1 MPa |
 | [Ludian](cases/ludian.md) at 5 km | 1,681 × 1,024 at 0.125 s | Peak-to-peak ΔCFS including zero reaches 0.1 MPa at 309 grid points |
@@ -112,7 +168,8 @@ the archived QSEIS2025 libraries** and recomputed all 1,825,792 dynamic
 ΔCFS samples. This isolates changes in reading and synthesis. A fresh
 native build for a large case can introduce further differences.
 The first comparison tested the updated synthesis code with the older
-backend as a control. Use pygrnwang 3.1.1 or later for an installation.
+backend as a control. For new calculations, [install pygrnwang 4.0.0 or later](installation.md)
+and rebuild the dynamic libraries with QSEIS2027.
 
 | Comparison | Wenchuan | Ludian |
 |---|---:|---:|

@@ -24,16 +24,16 @@ python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wench
    computes both maps. For a smaller map, add `--map-spacing 0.05` to
    **all three** commands in a separate directory. This gives 121 × 121
    map points and leaves the plane at 17 × 6.
-2. **Dynamic library** builds QSEIS2025 stress kernels and travel-time
+2. **Dynamic library** builds QSEIS2027 stress kernels and travel-time
    tables. For TauP use a JDK with `java` and `javac` on PATH. Without a
    JDK, pygrnwang can use ObsPy.
 3. **Dynamic** reads the library and computes all 1,024 samples per
    receiver. To calculate just the dynamic history, run steps 2 and 3.
 
 The commands above request four workers. Adjust `--processes` to available CPU and
-memory. QSEIS2025 budgets about 1.4 GiB per worker, in addition to Python
-and system memory. Allow several GB of disk space for binary libraries,
-temporary text and results. In the historical 12-worker run the stages
+memory. QSEIS2027 budgets 1.4 GiB per worker when scheduling jobs. Actual
+use depends on the depth batch and sample count. Leave memory for Python
+and the operating system and several GB of disk for libraries and results. In the historical 12-worker run the stages
 took about 7 minutes, 2 hours and 26 seconds, respectively.
 
 Check the requested stages in `runs/wenchuan/run.json` for
@@ -86,7 +86,7 @@ plt.colorbar(label="CFS change (MPa)")
 plt.show()
 ```
 
-Expect about −2.97 to +26.42 MPa and counts of **0, 0, 4, 25, 27, 31,
+The historical run gave about −2.97 to +26.42 MPa and counts of **0, 0, 4, 25, 27, 31,
 32** out of 51 cells for the supplied model. If the high-stress region
 appears at the top, check the reshape order. Each group of six rows runs
 down dip, starting at the top. If the range is a million times too large,
@@ -128,12 +128,14 @@ The Earth model is `input/model.nd`.
 | Receiver | Plane 5, 17 × 6 cells, mechanism of each cell from `obs_plane5.csv` |
 | Friction / Skempton coefficient | 0.4 / 0 |
 | Static library | Source depths 1–31 km (2 km), distances 0–800 km (2 km) |
-| Dynamic grid in the INI (QSEIS2025) | Source depths 1–31 km and receiver depths 0–32 km (2 km), distances 2–1000 km (2 km) |
+| Dynamic grid in the INI (QSEIS2027) | Source depths 1–31 km and receiver depths 0–32 km (2 km), distances 2–1000 km (2 km) |
 | Time sampling | STF and CFS at 0.5 s, 1,024 CFS samples (0–511.5 s) |
 
 For this geometry the runner selects 12 source depths, 9 receiver depths
-and two groups of 100 distances from 2 to 400 km, for 216 QSEIS2025 jobs.
-It preserves the original distance spacing. If a source and receiver
+and two groups of 100 distances from 2 to 400 km, preserving the original
+distance spacing. This gives 216 depth-pair and distance-group combinations.
+QSEIS2027 can compute all nine receiver depths in one call for each source
+depth and distance group. If a source and receiver
 are closer than 2 km horizontally, the dynamic reader uses the first
 distance node. Check the near-fault grid before interpreting local extrema.
 

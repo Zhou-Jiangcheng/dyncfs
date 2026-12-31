@@ -21,14 +21,15 @@ python docs/examples/run_case_studies.py --case ludian --output-dir runs/ludian 
 
 1. **Static** builds an EDGRN2/EDCMP2 library and resolves stress on the
    receiver grid.
-2. **Dynamic library** prepares the travel-time tables and QSEIS2025
+2. **Dynamic library** prepares the travel-time tables and QSEIS2027
    kernels. For TauP, put both `java` and `javac` on PATH. Without a JDK,
    pygrnwang can use ObsPy.
 3. **Dynamic** uses those kernels to synthesize 1,681 stress histories.
    Steps 2 and 3 suffice if only dynamic results are needed.
 
-Choose `--processes` to fit your machine. Allow roughly 1.4 GiB per
-QSEIS2025 worker plus memory for Python and the operating system.
+Choose `--processes` to fit your machine. QSEIS2027 budgets 1.4 GiB per
+worker when scheduling jobs. Actual use depends on the depth batch and
+sample count. Leave memory for Python and the operating system.
 Allow several GB of disk space for the library, intermediate files and
 the exported histories. The historical 12-worker run took about 20 s,
 12 min and 9.5 min respectively. The current library covers more
@@ -80,7 +81,7 @@ plt.ylabel("Latitude (degrees N)")
 plt.show()
 ```
 
-With the supplied inputs, look for a range near **0.016–25.03 MPa**
+The historical run gave a range near **0.016–25.03 MPa**
 and **309 of 1,681** points at or above 0.1 MPa. Check that the grid
 is 41 × 41, includes both endpoints and uses the 5 km files. An upside-down
 map often means the first row was placed at the north edge. See
@@ -120,7 +121,7 @@ August 2014. The corresponding times are in `after_time.txt`.
 | Regional stress axes (azimuth / plunge) | Most compressive 130.60° / 4.63°, intermediate 16° / 79°, least compressive 221.41° / 9.96° |
 | Friction / Skempton coefficient | 0.6 / 0.75 |
 | Static library | Source depths 1–20 km (0.5 km), distances 0.25–150 km (0.25 km) |
-| Dynamic grid in the INI (QSEIS2025) | Source depths 1–20 km and receiver depths 0.25–20.25 km (0.5 km), distances 0.25–150 km (0.25 km) |
+| Dynamic grid in the INI (QSEIS2027) | Source depths 1–20 km and receiver depths 0.25–20.25 km (0.5 km), distances 0.25–150 km (0.25 km) |
 | Time sampling | STF and CFS at 0.125 s, 1,024 CFS samples (0–127.875 s) |
 
 With a nonzero Skempton coefficient, the Coulomb stress calculation includes the mean-stress term.
@@ -143,9 +144,10 @@ boundary.
 
 For this geometry, the runner selects 23 source depths, two receiver
 depths and three groups of 100 distances from 0.25 to 75 km, giving
-138 QSEIS2025 jobs. In `runs/ludian/library_selection.json`,
-`library_native_jobs` counts all 138 jobs. The `jobs` list and
-`required_native_jobs` cover only the 112 needed for interpolation. Dynamic queries closer than 0.25 km use the first
+138 depth-pair and distance-group combinations. QSEIS2027 can compute
+both receiver depths in one call. In `runs/ludian/library_selection.json`,
+`library_native_jobs` counts all 138 combinations. The `jobs` list and
+`required_native_jobs` cover the 112 combinations needed for interpolation. Dynamic queries closer than 0.25 km use the first
 distance node.
 
 ## Results

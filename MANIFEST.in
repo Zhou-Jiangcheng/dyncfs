@@ -1,4 +1,4 @@
 include README.md LICENSE
 include docs/examples/quickstart.py docs/examples/quickstart.ini
 include examples/wenchuan/input/model.nd
-include tests/test_dynamic.py tests/test_inputs.py tests/test_plotting.py tests/test_receivers.py
+include tests/test_backends_2027.py tests/test_dynamic.py tests/test_inputs.py tests/test_plotting.py tests/test_receivers.py

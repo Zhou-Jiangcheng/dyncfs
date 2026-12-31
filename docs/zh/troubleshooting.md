@@ -9,7 +9,7 @@ python -c "import sys, dyncfs, pygrnwang; print(sys.executable, dyncfs.__version
 python -m dyncfs.main --help
 ```
 
-DynCFS 3.1.1 需要 pygrnwang 3.1.1 或更高版本。若命令行和模块导入的版本不一致，检查打印出的 Python 路径和两个包的文件位置。可用目标环境的 `python -m dyncfs.main` 执行计算。建库阶段先查看 `grn_s/`、`grn_d/qseis/` 或 `grn_d/qssp/` 中的 `green_lib_info.json`。在求解器工作子目录中查找隐藏日志，失败看 `.failed`，成功看 `.finished`，再按[输出说明](outputs.md)核对接收点结果。空目录可能只表示已经读取 INI。
+DynCFS 4.0.0 需要 pygrnwang 4.0.0 或更高版本。若命令行和模块导入的版本不一致，检查打印出的 Python 路径和两个包的文件位置。可用目标环境的 `python -m dyncfs.main` 执行计算。建库阶段先查看 `grn_s/`、`grn_d/qseis/` 或 `grn_d/qssp/` 中的 `green_lib_info.json`。在求解器工作子目录中查找隐藏日志，失败看 `.failed`，成功看 `.finished`，再按[输出说明](outputs.md)核对接收点结果。空目录可能只表示已经读取 INI。
 
 | 现象 | 建议检查 |
 |---|---|
@@ -19,7 +19,8 @@ DynCFS 3.1.1 需要 pygrnwang 3.1.1 或更高版本。若命令行和模块导�
 | Windows 提示数值库 DLL 加载失败 | 先激活环境或使用 `conda run -n 环境名 python ...` |
 | 子进程启动时报 RuntimeError | 给脚本增加主程序保护，见[并行计算](parallel.md) |
 | 固定深度命令跳过计算 | `fixed_obs_depth` 需要大于 0 |
-| QSSP 提示可用点数不足 | 换到新目录重新建库，包含发震前时段 |
+| 缺少动态后端标记或后端不匹配 | 核对 `green_lib_info.json` 的 `backend` 与 `use_spherical`。旧库或无标记的库需要在新的 `path_output` 下重建，见[版本迁移](changes.md) |
+| QSSP2027 提示可用点数不足 | 换到新目录重新建库，包含发震前时段 |
 | 提示缺少 P 到时 | 检查走时表。该接收点会跳过尾段和零频校正 |
 | 动态计算缺少静态张量 | 启用 `correct_zero_freq` 时先生成接收点一致的静态结果 |
 | 开启校正后末值仍与静态不符 | 检查 `max_slowness` 是否为合理的有限值、窗口长度是否足够、P 到时是否有效 |

@@ -1,8 +1,21 @@
 # Version changes and existing calculations
 
+## 4.0.0
+
+Install [pygrnwang 4.0.0 or later](installation.md). Static calculations still use EDGRN2/EDCMP2. For dynamic calculations, keep the existing `use_spherical` setting and rebuild the library in a new output directory.
+
+| `use_spherical` | Solver | Library directory | `backend` in `green_lib_info.json` |
+|---|---|---|---|
+| `False` | QSEIS2027 | `grn_d/qseis/` | `qseis2027` |
+| `True` | QSSP2027 | `grn_d/qssp/` | `qssp2027` |
+
+Both solvers share calculations across receiver depths and write `float32` binary waveforms directly. QSSP2027 stores 20 independent stress traces per source depth, receiver depth and distance. Adjust the optional [receiver depth batch size](configuration.md) to limit memory use.
+
+**Migrating an existing case.** Keep the original INI, source files and results. Set `path_output` in a copy of the INI to a fresh directory and run `--create-dynamic-lib` before computing the receiver histories. The directory names are unchanged. Libraries from QSEIS2025 or QSSP2020, and those without a backend marker, require a new calculation. Editing the metadata alone cannot convert the records. For zero-frequency correction, prepare matching static tensors in the new output tree first.
+
 ## 3.1.1
 
-Use pygrnwang 3.1.1 or later. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
+This release used pygrnwang 3.1.1 or later. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
 
 ### Decide what to recompute
 

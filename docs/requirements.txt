@@ -1,7 +1,8 @@
 # Documentation only; Python 3.12. Numerical packages are not imported.
 sphinx==8.2.3
 myst-parser==4.0.1
-pydata-sphinx-theme==0.21.0
+sphinx-rtd-theme==3.1.1
+sphinx-copybutton==0.5.2
 sphinx-design==0.7.0
 jieba==0.42.1
 beautifulsoup4==4.15.0

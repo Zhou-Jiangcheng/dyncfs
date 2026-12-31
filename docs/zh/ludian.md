@@ -17,11 +17,11 @@ python docs/examples/run_case_studies.py --case ludian --output-dir runs/ludian 
 ```
 
 1. **静态计算**用 EDGRN2/EDCMP2 建库并计算接收网格的应力。
-2. **动态建库**准备走时表及 QSEIS2025 格林函数。若使用 Java 版 TauP，
+2. **动态建库**准备走时表及 QSEIS2027 格林函数。若使用 Java 版 TauP，
    请确保终端能够调用 `java` 和 `javac`。缺少 JDK 时，pygrnwang 可使用 ObsPy 计算走时。
 3. **动态合成**读取格林函数库，得到 1,681 个点的应力时程。若只需要动态结果，运行第 2、3 步即可。
 
-`--processes 4` 表示使用 4 个工作进程。QSEIS2025 每个进程可按约 1.4 GiB 估算内存，
+`--processes 4` 表示使用 4 个工作进程。调度 QSEIS2027 任务时，每个进程按 1.4 GiB 估算。实际内存用量取决于每批接收深度数和采样点数，
 另需保留 Python 和操作系统用量。格林函数库、中间文件和输出时程需要数 GB 磁盘空间。
 此前使用 12 个进程时，三个阶段分别耗时约 20 秒、12 分钟和 9.5 分钟。本版建库包含更多深度和距离组合。
 
@@ -68,7 +68,7 @@ plt.ylabel("Latitude (degrees N)")
 plt.show()
 ```
 
-使用随附的输入时，预期峰峰值约为 **0.016–25.03 MPa**，
+使用随附输入的历史计算中，峰峰值约为 **0.016–25.03 MPa**，
 **1,681 个网格中有 309 个**达到或超过 0.1 MPa。请确认网格包含经纬度两个端点，
 形状为 41 × 41，并且读取的是 5 km 深度的文件。若地图南北颠倒，检查首行是否画在了北侧。
 独立核对应力投影的方法见[结果验证](validation.md)。
@@ -120,8 +120,8 @@ plt.show()
 两个面上都有浅于 1 km 的子断层，计算时使用 1 km 的库边界值。
 
 本例选择 23 个源深、2 个接收深度和 3 组距离。每组有 100 个距离节点，覆盖 0.25–75 km，
-共 138 个 QSEIS2025 任务。水平距离小于 0.25 km 的动态计算使用第一个距离节点。
-复用前请在 `runs/ludian/library_selection.json` 中核对覆盖范围。`library_native_jobs` 统计全部 138 个任务，`required_native_jobs` 和 `jobs` 只统计插值所需的 112 个任务。
+共 138 个源深、接收深度与距离分组的组合。QSEIS2027 可一次计算两个接收深度。水平距离小于 0.25 km 的动态计算使用第一个距离节点。
+复用前请在 `runs/ludian/library_selection.json` 中核对覆盖范围。`library_native_jobs` 统计全部 138 个组合，`required_native_jobs` 和 `jobs` 只统计插值所需的 112 个组合。
 
 ## 如何解读结果
 

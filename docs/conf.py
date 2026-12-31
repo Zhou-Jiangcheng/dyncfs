@@ -15,27 +15,30 @@ release = metadata["version"]
 version = release
 language = "en"
 root_doc = "index"
-extensions = ["myst_parser", "sphinx.ext.mathjax", "sphinx.ext.githubpages", "sphinx_design"]
+extensions = ["myst_parser", "sphinx.ext.mathjax", "sphinx.ext.githubpages", "sphinx_design", "sphinx_copybutton"]
 myst_enable_extensions = ["colon_fence", "dollarmath", "amsmath", "deflist"]
 myst_heading_anchors = 3
 exclude_patterns = ["_build", "zh", "README.md", "requirements.txt"]
 templates_path = [str(ROOT / "docs" / "_templates")]
-html_theme = "pydata_sphinx_theme"
+html_theme = "sphinx_rtd_theme"
 html_title = f"DynCFS {release}"
 html_short_title = "DynCFS"
 html_baseurl = "https://zhou-jiangcheng.github.io/dyncfs/"
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
 html_theme_options = {
-    "github_url": "https://github.com/Zhou-Jiangcheng/dyncfs",
-    "show_nav_level": 1,
-    "navigation_depth": 3,
-    "show_toc_level": 2,
-    "navbar_end": ["theme-switcher", "navbar-icon-links"],
-    "navbar_persistent": ["language-switcher", "search-button"],
     "collapse_navigation": True,
-    "announcement": f"DynCFS English manual · {release}",
+    "sticky_navigation": False,
+    "navigation_depth": 4,
+    "includehidden": True,
+    "titles_only": False,
+    "prev_next_buttons_location": "bottom",
+    "style_external_links": False,
+    # This site serves its own language links at the root and under zh/.
+    "language_selector": False,
+    "version_selector": False,
 }
+# Preserve the reader's topic when switching manuals, including offline.
 PAGE_PAIRS = {
     name: name for name in (
         "index", "installation", "quickstart", "input-files", "configuration",
@@ -56,10 +59,8 @@ html_context = {
             "configuration", "dynamic", "inputs", "plotting", "science", "static"
         )},
     },
-    "github_user": "Zhou-Jiangcheng", "github_repo": "dyncfs",
-    "github_version": "main", "doc_path": "docs",
 }
-html_show_sourcelink = True
+html_show_sourcelink = False
 html_last_updated_fmt = None
 
 def setup(app):

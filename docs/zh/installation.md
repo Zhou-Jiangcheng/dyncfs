@@ -1,6 +1,6 @@
 # 安装
 
-DynCFS 3.1.1 需要 Python 3.9 及以上、pygrnwang 3.1.1 及以上和 Matplotlib 3.9.2 及以上。静态、动态计算的原生求解器由 pygrnwang 提供。运行本手册的算例需要 DynCFS 源码目录中的 `docs/examples/quickstart.py` 和 `examples/wenchuan/input/model.nd`。
+DynCFS 4.0.0 需要 Python 3.9 及以上、pygrnwang 4.0.0 及以上和 Matplotlib 3.9.2 及以上。静态、动态计算的原生求解器由 pygrnwang 提供。运行本手册的算例需要 DynCFS 源码目录中的 `docs/examples/quickstart.py` 和 `examples/wenchuan/input/model.nd`。
 
 ## 从源码安装
 
@@ -35,16 +35,16 @@ python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-[参考计算](validation.md)使用 pygrnwang 的 `bdf4d2a` 提交。即使两个源码目录显示相同的包版本，也可以用上面的 `git -C` 命令核对具体提交。
+2027 后端使用 pygrnwang 4.0.0（`adcb2c9`）或更高版本。[历史参考计算](validation.md)使用的是 `bdf4d2a`。对比不同源码安装的结果时，请记录实际提交号。
 
 Linux 和 macOS 上批量建库时，建议按以上步骤用 `-e` 安装 pygrnwang。批量计算程序在当前环境的 `bin` 目录中查找 `.bin` 可执行文件，普通 wheel 可能只将文件放在包内。
 
 ## 安装已发布版本
 
-如果软件源已提供两个包的对应版本，可在激活的环境中运行以下命令。匹配本机的 pygrnwang wheel 可以省去编译。若 pip 选择源码包，需要先安装 `gfortran`。若软件源中只有 3.0.x 版，请按上节从源码安装。
+如果软件源已提供两个包的对应版本，可在激活的环境中运行以下命令。匹配本机的 pygrnwang wheel 可以省去编译。若 pip 选择源码包，需要先安装 `gfortran`。若软件源尚未同时提供两个包的 4.0.0 版，请按上节从对应版本的源码安装。
 
 ```bash
-python -m pip install --upgrade "dyncfs>=3.1.1" "pygrnwang>=3.1.1"
+python -m pip install --upgrade "dyncfs>=4.0.0" "pygrnwang>=4.0.0"
 ```
 
 如需调用 GIF 辅助程序，再执行 `python -m pip install imageio`。本机并行计算采用 Python 多进程，无需配置 MPI。
@@ -59,7 +59,7 @@ python -c "import dyncfs, pygrnwang; print(dyncfs.__version__, pygrnwang.__versi
 python -m dyncfs.main --help
 ```
 
-两个版本号均应为 3.1.1 或更高。帮助信息中应能找到 `--create-static-lib` 和 `--compute-dynamic-cfs`。随后运行[快速入门](quickstart.md)，检查求解器能否完成建库和应力计算。
+两个版本号均应为 4.0.0 或更高。帮助信息中应能找到 `--create-static-lib` 和 `--compute-dynamic-cfs`。随后运行[快速入门](quickstart.md)，检查求解器能否完成建库和应力计算。
 
 Windows 每次打开新终端都要激活环境。非交互任务可将命令中的 `python` 替换为 `conda run -n cfs python`，以正确加载所需的数值库 DLL。
 

@@ -7,6 +7,7 @@ Run from the repository root in an activated numerical environment:
 """
 import argparse
 import configparser
+from copy import copy
 import contextlib
 import hashlib
 from itertools import product
@@ -30,10 +31,11 @@ import pygrnwang
 from dyncfs import __version__
 from dyncfs.configuration import CfsConfig
 from dyncfs.cfs_static import create_static_lib, compute_static_cfs, compute_static_cfs_fix_depth
-from dyncfs.cfs_dynamic import compute_dynamic_cfs_parallel, compute_dynamic_cfs_fix_depth_parallel
+from dyncfs.cfs_dynamic import (
+    _depth_nodes, create_dynamic_lib, compute_dynamic_cfs_parallel,
+    compute_dynamic_cfs_fix_depth_parallel,
+)
 from dyncfs.utils import cal_grid_num, pairwise_spherical_dist_azimuth_km, read_source_array
-from pygrnwang.create_qseis2025_bulk import pre_process_qseis2025, create_grnlib_qseis2025_parallel
-from pygrnwang.read_qseis2025 import get_sorted_grid_params
 
 
 def digest(path):
@@ -296,16 +298,16 @@ def required_jobs(case, config):
     distances = distances.reshape(len(sources), len(receivers))
     jobs = set()
     for i, source in enumerate(sources):
-        src_low, src_high, _ = get_sorted_grid_params(source[2], config.event_depth_list)
+        source_nodes = _depth_nodes(source[2], config.event_depth_list)
         for rec_depth in np.unique(receivers[:,2]):
-            rec_low, rec_high, _ = get_sorted_grid_params(rec_depth, config.receiver_depth_list)
+            receiver_nodes = _depth_nodes(rec_depth, config.receiver_depth_list)
             selected = distances[i, receivers[:,2] == rec_depth]
             fractional = (selected-config.grn_dist_range[0])/config.grn_delta_dist
             lower = np.maximum(0, np.floor(fractional).astype(int))
             upper = lower + (fractional-lower >= 1e-4)
             groups = set((np.concatenate([lower,upper])//100).tolist())
-            for sd in (src_low, src_high):
-                for rd in (rec_low, rec_high):
+            for sd, _ in source_nodes:
+                for rd, _ in receiver_nodes:
                     for group in groups:
                         jobs.add((float(sd),float(rd),int(group)))
     return sorted(jobs), {
@@ -340,23 +342,15 @@ def dynamic_library(case, config, output):
         "distance_step_km": c.grn_delta_dist, "distances_per_native_group": 100,
     }
     save_json(output/"library_selection.json", selection)
-    print(f"Preparing {selection['library_native_jobs']} jobs for {len(src_nodes)} source "
+    print(f"Preparing {selection['library_native_jobs']} depth/group combinations for {len(src_nodes)} source "
           f"and {len(rec_nodes)} receiver depths, distances {dist_range} km", flush=True)
-    pre_process_qseis2025(
-        processes_num=c.processes_num, path_green=c.path_green_dynamic,
-        event_depth_list=src_nodes, receiver_depth_list=rec_nodes,
-        dist_range=dist_range, delta_dist=c.grn_delta_dist, N_each_group=100,
-        time_window=c.time_window, sampling_interval=c.sampling_interval_cfs,
-        output_observables=c.output_observables, slowness_int_algorithm=c.slowness_int_algorithm,
-        eps_estimate_wavenumber=c.eps_estimate_wavenumber, source_radius_ratio=c.source_radius_ratio,
-        slowness_window=c.slowness_window, time_reduction_velo=c.time_reduction_velo,
-        wavenumber_sampling_rate=c.wavenumber_sampling_rate, anti_alias=c.anti_alias,
-        free_surface=1-int(c.free_surface), wavelet_duration=c.wavelet_duration,
-        wavelet_type=c.wavelet_type, flat_earth_transform=c.flat_earth_transform,
-        path_nd=c.path_nd, earth_model_layer_num=c.earth_model_layer_num,
-        check_finished_tpts_table=True,
-    )
-    create_grnlib_qseis2025_parallel(str(path), check_finished=True, convert_pd2bin=True, remove_pd=True)
+    # Use the same multi-depth builder and reuse checks as the command line.
+    library = copy(c)
+    library.event_depth_list = src_nodes
+    library.receiver_depth_list = rec_nodes
+    library.grn_dist_range = dist_range
+    library.check_finished = True
+    create_dynamic_lib(library)
     info = json.loads((path/"green_lib_info.json").read_text(encoding="utf-8"))
     if info["N_dist_group"] != groups:
         raise AssertionError("Unexpected QSEIS distance grouping")

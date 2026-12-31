@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import mock_open, patch
 
 import numpy as np
-from pygrnwang import read_qssp2020
+from pygrnwang import read_qssp2027
 
 from dyncfs import cfs_dynamic as dynamic
 from dyncfs.configuration import CfsConfig
@@ -24,9 +24,11 @@ def info(**extra):
 
 
 def synth(rows, *, receiver=(0, 0.009, 0), metadata=None, rate=1, **options):
+    metadata = dict(info() if metadata is None else metadata, waveform_dtype="float32",
+                    backend="qssp2027" if options.get("use_spherical") else "qseis2027")
     return dynamic.synthesize_dynamic_stress(
         "", np.asarray(rows, dtype=float), np.asarray(receiver), rate,
-        green_info=info() if metadata is None else metadata, **options
+        green_info=metadata, **options
     )
 
 
@@ -40,7 +42,7 @@ class TimingTests(unittest.TestCase):
         pulse = np.zeros(64)
         pulse[14:] = 1
         pulse[26] = 3
-        with patch.object(dynamic, "seek_qseis2025", return_value=kernel(pulse, 13.84, 26)):
+        with patch.object(dynamic, "seek_qseis2027", return_value=kernel(pulse, 13.84, 26)):
             for slowness in (0.5, 0.05):
                 stress = synth([source(depth=100)], max_slowness=slowness)
                 np.testing.assert_allclose(stress[:, 0], pulse, atol=1e-12)
@@ -51,7 +53,7 @@ class TimingTests(unittest.TestCase):
 
     def test_correction_preserves_a_step_at_the_first_p_sample(self):
         step = (np.arange(64) >= 14).astype(float)
-        with patch.object(dynamic, "seek_qseis2025", return_value=kernel(step, 13.84, 26)):
+        with patch.object(dynamic, "seek_qseis2027", return_value=kernel(step, 13.84, 26)):
             result = synth([source(depth=100)], max_slowness=0.5,
                            static_stress=np.ones(6))
         # A unit step already has the target integral and a flat rate spectrum.
@@ -61,7 +63,7 @@ class TimingTests(unittest.TestCase):
         rows = np.array([source(lon=0.1), source(lon=1)], dtype=float)
         rows[1, 8] = 0.01
         rows = ignore_slip_source_array(rows, 0.1)
-        with patch.object(dynamic, "seek_qseis2025",
+        with patch.object(dynamic, "seek_qseis2027",
                           return_value=kernel(np.arange(64.0), 3)) as seek:
             for static in (None, np.ones(6)):
                 opts = dict(max_slowness=0.5, static_stress=static)
@@ -73,19 +75,19 @@ class TimingTests(unittest.TestCase):
             self.assertEqual(seek.call_count, 4)
 
     def test_zero_integral_checked_before_resampling(self):
-        with patch.object(dynamic, "seek_qseis2025") as seek:
+        with patch.object(dynamic, "seek_qseis2027") as seek:
             for stf in ([1, -1, 0, 0], [0.1, 0.2, -0.3, 0], [0, 0, 0, 0]):
                 out = synth([source(moment=1e18, stf=stf)], rate=4)
                 np.testing.assert_array_equal(out, 0)
             seek.assert_not_called()
-        with patch.object(dynamic, "seek_qseis2025",
+        with patch.object(dynamic, "seek_qseis2027",
                           return_value=kernel(np.arange(64) >= 4, 4)):
             self.assertAlmostEqual(synth([source(stf=[1e-25, 0])])[-1, 0], 1)
 
     def test_missing_arrival_preserves_trace_without_tail_processing(self):
         values = np.arange(64.0)
         for spherical in (False, True):
-            reader = "seek_qssp2020" if spherical else "seek_qseis2025"
+            reader = "seek_qssp2027" if spherical else "seek_qseis2027"
             trace, _, *rest = kernel(values, np.nan)
             for arrivals in (None, {}, {"p_onset": np.nan}, {"p_onset": None}):
                 with patch.object(dynamic, reader, return_value=(trace, arrivals, *rest)):
@@ -102,13 +104,13 @@ class TimingTests(unittest.TestCase):
 
         meta = info(grn_dist_range=[50, 100], grn_delta_dist=50,
                     event_depth_list=[5, 15], receiver_depth_list=[0, 4])
-        for reader in ("seek_qssp2020", "seek_qseis2025"):
+        for reader in ("seek_qssp2027", "seek_qseis2027"):
             for dist in (74.99, 75.01):
                 with patch.object(dynamic, reader, side_effect=seek) as get, patch.object(
                     dynamic, "spherical_dist_azimuth_km", return_value=(dist, 0)
                 ):
                     result = synth([source()], receiver=(0, 0, 2), metadata=meta,
-                                   use_spherical=reader == "seek_qssp2020")
+                                   use_spherical=reader == "seek_qssp2027")
                 self.assertEqual(get.call_count, 8)
                 np.testing.assert_allclose(result[:10, 0], 0, atol=1e-12)
                 np.testing.assert_allclose(result[10:20, 0], 12 * (100 - dist) / 50)
@@ -116,14 +118,14 @@ class TimingTests(unittest.TestCase):
 
     def test_zero_weight_nodes_are_not_queried(self):
         meta = info(event_depth_list=[5, 10, 15])
-        with patch.object(dynamic, "seek_qseis2025",
+        with patch.object(dynamic, "seek_qseis2027",
                           return_value=kernel(np.arange(64.0), 2)) as get:
             synth([source()], metadata=meta)
             self.assertEqual(get.call_count, 1)
             self.assertEqual(get.call_args.kwargs["event_depth_km"], 10)
 
     def test_coarse_sampling_keeps_tail_mean_nonempty(self):
-        with patch.object(dynamic, "seek_qseis2025",
+        with patch.object(dynamic, "seek_qseis2027",
                           return_value=kernel(np.arange(64.0), 30)):
             out = synth([source()], metadata=info(sampling_interval=15), rate=1/15,
                         max_slowness=0.5)
@@ -135,14 +137,17 @@ class QsspWindowTests(unittest.TestCase):
         cfg = CfsConfig()
         cfg.use_spherical = True
         cfg.wavelet_duration = 5
+        cfg.output_observables = [0] * 5 + [1] + [0] * 5
+        cfg.path_green_dynamic = ""
         cfg.sampling_interval_cfs = 0.5
         cfg.time_window = cfg.spec_time_window = 31.5
         for start, duration in [(-20, 51.5), (0, 31.5), (2, 31.5)]:
             cfg.time_reduction = start
-            with patch.object(dynamic, "pre_process_qssp2020") as prep, patch.object(
-                dynamic, "create_grnlib_qssp2020_parallel"
+            with patch.object(dynamic, "pre_process_qssp2027") as prep, patch.object(
+                dynamic, "create_grnlib_qssp2027_parallel"
             ):
                 dynamic.create_dynamic_lib(cfg)
+            self.assertEqual(prep.call_args.kwargs["basis_mode"], "spgrn")
             self.assertEqual(prep.call_args.kwargs["time_window"], duration)
             self.assertEqual(prep.call_args.kwargs["spec_time_window"], duration)
             self.assertEqual(cfg.time_window, 31.5)
@@ -156,8 +161,8 @@ class QsspWindowTests(unittest.TestCase):
                         grn_delta_dist=1, event_depth_list=[10], receiver_depth_list=[0])
             raw = np.zeros((64 + lead, 36))
             raw[lead + 17:] = np.eye(6).ravel()
-            with patch.object(read_qssp2020, "seek_raw_qssp2020", return_value=raw), \
-                 patch.object(read_qssp2020, "read_tpts_table", return_value=(17, 30)):
+            with patch.object(read_qssp2027, "_read_qssp_node", return_value=raw), \
+                 patch.object(read_qssp2027, "read_tpts_table", return_value=(17, 30)):
                 out = synth([source()], metadata=meta, use_spherical=True)
             self.assertEqual(out.shape, (64, 6))
             self.assertGreater(np.linalg.norm(out[-1]), 0.5)
@@ -173,8 +178,8 @@ class QsspWindowTests(unittest.TestCase):
                         event_depth_list=[10], receiver_depth_list=[0])
             raw = np.zeros((67, 36))
             raw[-1] = np.eye(6).ravel()
-            with patch.object(read_qssp2020, "seek_raw_qssp2020", return_value=raw), \
-                 patch.object(read_qssp2020, "read_tpts_table", return_value=(17, 30)):
+            with patch.object(read_qssp2027, "_read_qssp_node", return_value=raw), \
+                 patch.object(read_qssp2027, "read_tpts_table", return_value=(17, 30)):
                 out = synth([source()], metadata=meta, use_spherical=True)
             self.assertEqual(out.shape, (64, 6))
             np.testing.assert_allclose(out[:-1], 0, atol=1e-12)

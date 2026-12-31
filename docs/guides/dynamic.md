@@ -5,7 +5,7 @@
 Run both commands from the repository root with the [solver environment](../installation.md)
 active. Use a new output directory. The first command prepares the same
 source and receivers as the static quickstart. The second builds the
-QSEIS2025 library and computes the dynamic response on observation plane 1.
+QSEIS2027 library and computes the dynamic response on observation plane 1.
 
 ```console
 python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
@@ -42,8 +42,8 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-8)
 print("Peak absolute CFS (Pa)", np.max(np.abs(cfs), axis=1))
 ```
 
-A reference run gave peak absolute values of about 1,345, 808 and 833 Pa
-in distance order. Use these to check the order of magnitude.
+The [QSEIS2027 quickstart](../validation.md) gave absolute peaks of about
+1,345, 808 and 833 Pa in distance order. Use these to check the scale.
 This check uses `B_pore=0` and `mu_f=0.4`. A small value at the first
 sample is expected after baseline removal. Inspect the full time series
 before deciding that a receiver is silent.
@@ -52,12 +52,20 @@ before deciding that a receiver is silent.
 
 | Setting | Backend | Stress output selection |
 |---|---|---|
-| `use_spherical=False` | QSEIS2025, layered model | `[0,0,0,1,0]` |
-| `use_spherical=True` | QSSP2020, spherical model | `[0,0,0,0,0,1,0,0,0,0,0]` |
+| `use_spherical=False` | QSEIS2027, layered model | `[0,0,0,1,0]` |
+| `use_spherical=True` | QSSP2027, spherical model | `[0,0,0,0,0,1,0,0,0,0,0]` |
 
 `default_config=True` chooses the matching list. For custom settings,
-keep this output enabled. QSEIS06 is not used by the current DynCFS
-dispatcher. Old Green's-function libraries are not automatically migrated.
+keep this output enabled. When switching backends or migrating from
+QSEIS2025 or QSSP2020, set `path_output` to a fresh directory and rebuild
+the library. See the [migration guide](../changelog.md) for metadata checks.
+
+Both solvers can compute several receiver depths per call. QSEIS2027 uses
+`receiver_depth_mode="multi"` to share the propagation grid. QSSP2027 uses
+`basis_mode="spgrn"` and stores 20 independent stress traces for each
+source depth, receiver depth and distance. The reader combines these traces
+with the source moment tensor to return six stress components. To reduce
+memory use, set [`receiver_depth_batch_size`](../configuration.md) in `[dynamic]`.
 
 ## Build and synthesize from Python
 
@@ -82,8 +90,8 @@ For multiple workers, replace the last call with
 `run_all_dynamic(config)` builds the library, computes observation faults
 and, if enabled, calculates the fixed-depth grid.
 
-Both builders convert native tables to binary and request removal of
-converted text tables. QSSP creation also requests spectrum calculation.
+Both Fortran backends write `float32` binary waveforms directly.
+QSSP2027 also computes and stores the spectra.
 Retain `green_lib_info.json`, model files and travel-time tables in
 `grn_d/qseis/` or `grn_d/qssp/` with the binary data. Check both the
 sample count and interval against your INI when reusing a library.
@@ -135,7 +143,7 @@ A missing tensor raises `FileNotFoundError`; a receiver-count mismatch
 raises `ValueError`. The high-level loader converts NED to ENU for the
 correction stage.
 
-A finite `max_slowness` is also required. For QSEIS2025, its default is
+A finite `max_slowness` is also required. For QSEIS2027, its default is
 None, so `correct_zero_freq=True` alone does not apply the correction.
 The loader warns, but still requires the static file.
 Select a justified slowness bound in custom settings or assign

@@ -70,6 +70,6 @@ STF 和应力的采样间隔分别设置。离散积分等于样值之和乘以�
 
 ## 时间轴与基线
 
-记录总时长为 `(sampling_num - 1) * sampling_interval_cfs`。动态 CSV 不含时间列。QSEIS2025 关闭折合时间时，第 k 个样点的时刻为 `k * sampling_interval_cfs`，从索引 0 和发震时刻起算。更改折合时间后应检查时间对齐。
+记录总时长为 `(sampling_num - 1) * sampling_interval_cfs`。动态 CSV 不含时间列。QSEIS2027 关闭折合时间时，第 k 个样点的时刻为 `k * sampling_interval_cfs`，从索引 0 和发震时刻起算。更改折合时间后应检查时间对齐。
 
 动态合成先根据每个格林函数节点的 P 到时扣除该节点的 P 波前均值，再插值并与 STF 卷积。`max_slowness` 取有限值时，程序还可能对尾段取均值或用静态张量校正零频，详见[动态计算](dynamic.md)。比较峰峰值时，请明确是否包含未扰动的零基准。鲁甸算例对时程 `x` 使用 `max(0, x.max()) - min(0, x.min())`。

@@ -1,6 +1,6 @@
 # Installation
 
-DynCFS 3.1.1 needs Python 3.9 or later, pygrnwang 3.1.1 or later and Matplotlib 3.9.2 or later. The numerical solvers come from pygrnwang. For the tutorials, use the source checkout containing `docs/examples/quickstart.py` and `examples/wenchuan/input/model.nd`.
+DynCFS 4.0.0 needs Python 3.9 or later, pygrnwang 4.0.0 or later and Matplotlib 3.9.2 or later. The numerical solvers come from pygrnwang. For the tutorials, use the source checkout containing `docs/examples/quickstart.py` and `examples/wenchuan/input/model.nd`.
 
 ## Install both packages from source
 
@@ -35,16 +35,16 @@ python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-The [reference calculation](validation.md) used pygrnwang commit `bdf4d2a`. The Git command above identifies the revision even when two checkouts report the same package version.
+For the 2027 backends, use pygrnwang 4.0.0 (commit `adcb2c9`) or later. The [earlier reference calculation](validation.md) used `bdf4d2a`. Record the commit when comparing source installations.
 
 For bulk creation on Linux and macOS, use this editable installation of pygrnwang. The bulk runners look for `.bin` executables in the environment's `bin` directory. A standard backend wheel can leave those executables inside the package.
 
 ## Install a released version
 
-When both releases are available on your index, run the following in an activated environment. A matching pygrnwang wheel avoids local compilation. If pip selects a source archive it needs `gfortran`. If the index offers only a 3.0.x release, follow the source installation above.
+When both releases are available on your index, run the following in an activated environment. A matching pygrnwang wheel avoids local compilation. If pip selects a source archive it needs `gfortran`. If either 4.0.0 package is unavailable, use matching source checkouts as shown above.
 
 ```bash
-python -m pip install --upgrade "dyncfs>=3.1.1" "pygrnwang>=3.1.1"
+python -m pip install --upgrade "dyncfs>=4.0.0" "pygrnwang>=4.0.0"
 ```
 
 Use `python -m pip install imageio` if you want to use the optional GIF helper. Local parallel calculations use Python multiprocessing. MPI is optional.
@@ -59,7 +59,7 @@ python -c "import dyncfs, pygrnwang; print(dyncfs.__version__, pygrnwang.__versi
 python -m dyncfs.main --help
 ```
 
-For these examples, both reported versions should be 3.1.1 or later. Help should list `--create-static-lib` and `--compute-dynamic-cfs`. Run the [quickstart](quickstart.md) to exercise the native solvers.
+For these examples, both reported versions should be 4.0.0 or later. Help should list `--create-static-lib` and `--compute-dynamic-cfs`. Run the [quickstart](quickstart.md) to exercise the native solvers.
 
 On Windows, activate the environment each time you open a terminal. For a non-interactive job replace `python` with `conda run -n cfs python`. The activated environment supplies the numerical DLL search paths.
 

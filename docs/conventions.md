@@ -107,7 +107,7 @@ deleting rows.
 
 The window is `(sampling_num - 1) * sampling_interval_cfs`.
 CSV columns contain samples, without a time column. For zero-reduction
-QSEIS2025, use `arange(sampling_num) * sampling_interval_cfs` relative
+QSEIS2027, use `arange(sampling_num) * sampling_interval_cfs` relative
 to the source/STF origin. Recheck alignment after changing backend
 time-reduction settings; index zero is not automatically the P arrival.
 

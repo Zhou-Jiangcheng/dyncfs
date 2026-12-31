@@ -25,7 +25,7 @@ dyncfs --config runs/cli/quickstart.ini --create-static-lib --compute-static-cfs
 | `--compute-static-cfs` | 计算接收断层上的静态应力 |
 | `--compute-static-cfs-fix-depth` | 计算固定深度网格上的静态应力 |
 | `--run-static` | 建静态库，计算接收断层和启用的固定深度网格 |
-| `--create-dynamic-lib` | 用 QSEIS2025 或 QSSP2020 建动态应力库 |
+| `--create-dynamic-lib` | 用 QSEIS2027 或 QSSP2027 建动态应力库 |
 | `--compute-dynamic-cfs` | 计算接收断层上的动态应力 |
 | `--compute-dynamic-cfs-fix-depth` | 计算固定深度网格上的动态应力 |
 | `--run-dynamic` | 建动态库，计算接收断层和启用的固定深度网格 |

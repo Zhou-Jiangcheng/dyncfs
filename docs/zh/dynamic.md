@@ -2,7 +2,7 @@
 
 ## 合成三条应力时程
 
-在[安装](installation.md)好求解器的环境中，从仓库根目录运行以下命令。`runs/dynamic` 应为全新或空的目录。第一步准备与静态入门相同的输入，第二步建立 QSEIS2025 格林函数库并计算第 1 接收面上的动态应力。
+在[安装](installation.md)好求解器的环境中，从仓库根目录运行以下命令。`runs/dynamic` 应为全新或空的目录。第一步准备与静态入门相同的输入，第二步建立 QSEIS2027 格林函数库并计算第 1 接收面上的动态应力。
 
 ```console
 python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
@@ -34,16 +34,18 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-8)
 print("Peak absolute CFS (Pa)", np.max(np.abs(cfs), axis=1))
 ```
 
-按距离顺序，参考运行的 ΔCFS 绝对峰值约为 1,345、808 和 833 Pa。此处按 `mu_f=0.4`、`B_pore=0` 检查投影。扣除基线后首个样点可能很小，应查看整段时程再判断是否有信号。
+按距离顺序，[QSEIS2027 实测算例](validation.md)的 ΔCFS 绝对峰值约为 1,345、808 和 833 Pa，可供核对量级。此处按 `mu_f=0.4`、`B_pore=0` 检查投影。扣除基线后首个样点可能很小，应查看整段时程再判断是否有信号。
 
 ## 选择求解器
 
 | 配置 | 求解器 | 启用应力的 `output_observables` |
 |---|---|---|
-| `use_spherical=False` | 分层介质 QSEIS2025 | `[0,0,0,1,0]` |
-| `use_spherical=True` | 球形地球 QSSP2020 | `[0,0,0,0,0,1,0,0,0,0,0]` |
+| `use_spherical=False` | 分层介质 QSEIS2027 | `[0,0,0,1,0]` |
+| `use_spherical=True` | 球形地球 QSSP2027 | `[0,0,0,0,0,1,0,0,0,0,0]` |
 
-`default_config=True` 会选择对应开关。自定义求解器参数时必须启用应力。DynCFS 的动态计算不调用 QSEIS06，也不会自动迁移旧库。
+`default_config=True` 会选择对应开关。自定义求解器参数时必须启用应力。切换后端或从 QSEIS2025、QSSP2020 迁移时，请为 `path_output` 指定新目录并重新建库。检查库内元数据的方法见[版本迁移](changes.md)。
+
+两个求解器均可一次计算多个接收深度。QSEIS2027 使用 `receiver_depth_mode="multi"` 共享传播网格。QSSP2027 采用 `basis_mode="spgrn"`，对每个震源深度、接收深度和距离组合存储 20 条独立应力基响应。读库时将这些记录与震源矩张量组合，得到六分量应力。内存有限时，可在 `[dynamic]` 中设置 [`receiver_depth_batch_size`](configuration.md)。
 
 ## 从 Python 建库和合成
 
@@ -63,11 +65,11 @@ if __name__ == "__main__":
 
 如需多进程，导入并调用 `compute_dynamic_cfs_parallel(config)`。完整流程 `run_all_dynamic(config)` 会建库，计算接收断层，再计算启用的固定深度网格。
 
-建库流程把原始表格转为二进制并清理已转换文本，QSSP2020 还会生成频谱。请将 `green_lib_info.json`、模型和走时表与二进制数据一起留在 `grn_d/qseis/` 或 `grn_d/qssp/`。复用前核对样点数和采样间隔。
+两个 Fortran 求解器均直接写入 `float32` 二进制波形，QSSP2027 还会生成并保存频谱。请将 `green_lib_info.json`、模型和走时表与二进制数据一起留在 `grn_d/qseis/` 或 `grn_d/qssp/`。复用前核对样点数和采样间隔。
 
 合成跳过零地震矩子断层，在重采样前后都检查 STF 的积分。对有贡献的子断层，根据各个库节点自己的 P 到时扣除 P 波前均值，然后插值，与归一到标量地震矩的 STF 卷积。将各子断层贡献相加后，从 ENU 转换为 NED。单个接收点的应力张量形状为 `(sampling_num, 6)`。
 
-QSSP2020 使用负的 `time_reduction` 时，原始记录及频谱都要为发震前的时段留出长度。若起始时刻为 −20 s、采样间隔为 1 s，要输出从发震时刻开始的 64 点，原始库需有 84 点。小数采样偏移对应的额外样点数向上取整。高层工作流在写入逐点结果前核对可用长度。旧库长度不足时请在新目录重新建库。
+QSSP2027 使用负的 `time_reduction` 时，原始记录及频谱都要为发震前的时段留出长度。若起始时刻为 −20 s、采样间隔为 1 s，要输出从发震时刻开始的 64 点，原始库需有 84 点。小数采样偏移对应的额外样点数向上取整。高层工作流在写入逐点结果前核对可用长度。旧库长度不足时请在新目录重新建库。
 
 ## 固定深度接收点
 
@@ -84,7 +86,7 @@ QSSP2020 使用负的 `time_reduction` 时，原始记录及频谱都要为发�
 
 缺文件时出现 `FileNotFoundError`，点数不符时出现 `ValueError`。程序会把静态 NED 张量转换为校正所需的 ENU 顺序。
 
-零频校正还需要给 `max_slowness` 指定适当的有限值，单位 s/km。QSEIS2025 默认值为 `None`。仅开启 `correct_zero_freq` 时仍需提供静态文件，程序会发出警告，校正不会执行。可在自定义求解器配置中设置慢度上限，或读完配置后设置 `config.max_slowness`。
+零频校正还需要给 `max_slowness` 指定适当的有限值，单位 s/km。QSEIS2027 默认值为 `None`。仅开启 `correct_zero_freq` 时仍需提供静态文件，程序会发出警告，校正不会执行。可在自定义求解器配置中设置慢度上限，或读完配置后设置 `config.max_slowness`。
 
 程序对应力求导，把应力率积分校正到静态目标，再积分恢复应力。窗口从最早参与合成的 P 到时开始。结束时刻考虑最晚的 P、S 到时和震源至接收点距离乘以慢度上限两者中的较大值，距离包含深度差。再加上 1.5 倍子波时长和至最后一个非零 STF 样点的时长，最后限制到输出时间窗内。至少需要两个样点。若参与插值的节点缺 P 到时，该节点保留原始基线，程序发出警告并跳过这个接收点的尾段和零频校正。
 
