@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/Zhou-Jiangcheng/dyncfs"><img alt="Code size" src="https://img.shields.io/github/languages/code-size/Zhou-Jiangcheng/dyncfs" /></a>
   <a href="https://github.com/Zhou-Jiangcheng/dyncfs/actions/workflows/docs.yml"><img alt="Documentation" src="https://img.shields.io/github/actions/workflow/status/Zhou-Jiangcheng/dyncfs/docs.yml?label=docs" /></a>
-  <a href="https://github.com/Zhou-Jiangcheng/dyncfs/tags"><img alt="Latest tag" src="https://img.shields.io/github/v/tag/Zhou-Jiangcheng/dyncfs" /></a>
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/installation.html"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB" /></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/Zhou-Jiangcheng/dyncfs" /></a>
 </p>
 
@@ -13,17 +13,15 @@
   <a href="https://github.com/Zhou-Jiangcheng/dyncfs">DynCFS</a> &mdash; Static and dynamic Coulomb stress changes<br />from finite-fault earthquake models
 </h2>
 
-<h4 align="center">
-  <a href="https://zhou-jiangcheng.github.io/dyncfs/zh/">中文手册</a> &nbsp;|&nbsp;
-  <a href="https://zhou-jiangcheng.github.io/dyncfs/">English documentation</a>
-</h4>
-
 <p align="center">
-  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./docs/changelog.md">Release notes</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a><br />
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/">English documentation</a> ·
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/zh/">中文手册</a> ·
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/changelog.html">Changelog</a>
 </p>
 
 <p align="center">
-  <a href="./docs/cases/ludian.md"><img src="./docs/_static/cases/ludian-rerun.png" width="84%" alt="Static and peak-to-peak dynamic Coulomb stress changes at 5 km depth for the Ludian earthquake" /></a><br />
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html"><img src="./docs/_static/cases/ludian-rerun.png" width="100%" alt="Static and peak-to-peak dynamic Coulomb stress changes at 5 km depth for the Ludian earthquake" /></a><br />
   <em>2014 Ludian earthquake · Static ΔCFS (left) and peak-to-peak dynamic ΔCFS (right) at 5 km depth</em>
 </p>
 
@@ -31,10 +29,10 @@
 
 How soon does slip on one fault change the stress on another? DynCFS combines finite-fault slip histories with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang) Green’s functions to calculate Coulomb failure stress changes (ΔCFS) in pascals.
 
-- **Follow stress through time.** Compare final static loading, quasi-static snapshots and dynamic stress histories on a receiver fault, as in the [Wenchuan example](docs/cases/wenchuan.md).
-- **Map stress at a fixed depth.** Specify a receiver mechanism or use the regional stress field to find optimally oriented planes. The [Ludian example](docs/cases/ludian.md) compares peak-to-peak ΔCFS with earthquake locations.
-- **Check the projection.** Inspect all six stress components, normal and shear traction, friction and the pore pressure term using the [stress conventions](docs/conventions.md).
-- **Build and reuse Green’s functions.** EDGRN2/EDCMP2 provide the static solution. Use QSEIS2027 for a layered half-space or QSSP2027 for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly.
+- **Follow stress through time.** Compare final static loading, quasi-static snapshots and dynamic stress histories on a receiver fault, as in the [Wenchuan example](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html).
+- **Map stress at a fixed depth.** Specify a receiver mechanism or use the regional stress field to find optimally oriented planes. The [Ludian example](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) compares peak-to-peak ΔCFS with earthquake locations.
+- **Check the projection.** Inspect all six stress components, normal and shear traction, friction and the pore pressure term using the [stress conventions](https://zhou-jiangcheng.github.io/dyncfs/conventions.html).
+- **Build and reuse Green’s functions.** EDGRN2/EDCMP2 provide the static solution. Use [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) for a layered half-space or [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027) for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly.
 
 ## Quick install
 
@@ -49,7 +47,7 @@ cd dyncfs
 python -m dyncfs.main --help
 ```
 
-The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](docs/installation.md) for platform details and package releases. When moving from QSEIS2025 or QSSP2020, keep the old files and [build a fresh dynamic library](docs/changelog.md).
+The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) for platform details and package releases. When moving from QSEIS2025 or QSSP2020, keep the old files and [build a fresh dynamic library](https://zhou-jiangcheng.github.io/dyncfs/changelog.html).
 
 ### First calculation
 
@@ -66,7 +64,7 @@ Run the next command only after preparation creates a new `quickstart.ini`. If p
 python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-Open `runs/static/summary.json`. The three static ΔCFS values should be about **−43.84, −13.18 and −4.40 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](docs/quickstart.md) to verify the traces, then check the [input format](docs/input-files.md) and [validation results](docs/validation.md) before changing the model.
+Open `runs/static/summary.json`. The three static ΔCFS values should be about **−43.84, −13.18 and −4.40 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to verify the traces, then check the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html) and [validation results](https://zhou-jiangcheng.github.io/dyncfs/validation.html) before changing the model.
 
 ## Contact
 
@@ -76,6 +74,6 @@ Open `runs/static/summary.json`. The three static ΔCFS values should be about *
 
 Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
 
-See the [method and solver references](docs/references.md) for the static and dynamic Green’s functions used in your calculation.
+See the [method and solver references](https://zhou-jiangcheng.github.io/dyncfs/references.html) for the static and dynamic Green’s functions used in your calculation.
 
 Thanks to Haitao Qin of Tongji University for reporting a bug.

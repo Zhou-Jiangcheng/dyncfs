@@ -21,17 +21,16 @@ plt.rcParams.update(
 
 
 def plot_ax(ax: plt.Axes, sub_stress: np.ndarray, focal_mechanism=None):
-    # 直接用 imshow：速度远快于 pcolormesh
     C = sub_stress / 1e6  # MPa
     Nx, Ny = C.shape
 
-    # extent 设为像素中心落在 0..N-1，便于继续使用你现有的 xtick_pos/ytick_pos
+    # Center pixels on integer grid indices so the map and tick marks align.
     im = ax.imshow(
         C,
-        origin="lower",  # y=0 在底部，纬度向上增
+        origin="lower",  # Latitude increases northward.
         cmap=cmap,
         norm=norm,
-        interpolation="nearest",  # 最快；要平滑可用 'bilinear'
+        interpolation="nearest",
         extent=[-0.5, Ny - 0.5, -0.5, Nx - 0.5],
         aspect="equal",
     )
@@ -51,7 +50,7 @@ def plot_ax(ax: plt.Axes, sub_stress: np.ndarray, focal_mechanism=None):
     lat_end = obs_lat_range[1]
     lat_ticks = np.arange(lat_start, lat_end + delta_tick / 2, delta_tick)
 
-    # 仍使用“索引坐标系”的刻度位置（与 extent 设置完全对齐）
+    # Convert geographic coordinates to grid indices.
     xtick_pos = (lon_ticks - obs_lon_range[0]) / obs_delta_lon
     ytick_pos = (lat_ticks - obs_lat_range[0]) / obs_delta_lat
     ax.set_xticks(xtick_pos)
@@ -59,7 +58,7 @@ def plot_ax(ax: plt.Axes, sub_stress: np.ndarray, focal_mechanism=None):
     ax.set_yticks(ytick_pos)
     ax.set_yticklabels([f"{la:.1f}" for la in lat_ticks])
 
-    # —— 以下保持你的断层可视化逻辑不变，仅小幅优化 —— #
+    # Draw the intersection of each fault plane with the observation depth.
     for ind_src in range(len(config.source_inds)):
         source_plane = pd.read_csv(
             os.path.join(

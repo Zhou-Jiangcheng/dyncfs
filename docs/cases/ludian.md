@@ -39,9 +39,11 @@ and **70.3 s** for dynamic synthesis. The [validation page](../validation.md)
 compares these measurements with version 3.1.1 and separate-depth runs.
 
 Check `runs/ludian/run.json` for `"status": "complete"` on each requested
-stage. To resume after an interruption, repeat the same commands. Finished
-stages are skipped. Use a fresh output directory after changing inputs,
-grid or solver. The `--force-stage` flag can replace existing results.
+stage. To resume, repeat the same commands. Completed stages are skipped.
+The runner checks the full input files, including the original INI, and the
+core source files against the hashes in `run.json`. Use a fresh directory
+if any file, package version, solver or grid has changed. The `--force-stage`
+option can replace existing results.
 
 ## Read and check the files
 

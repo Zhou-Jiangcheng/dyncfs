@@ -107,8 +107,8 @@ and project traction onto the receiver plane. For QSSP2027, the −20 s
 start adds five native samples at 4 s spacing. All 32 requested samples
 are retained after alignment.
 
-A separate migration check used the same pygrnwang 4.0.0 installation
-with the pre-migration DynCFS code (`6e79fd3`) and the new code.
+The migration test compared DynCFS 3.1.1 (`6e79fd3`) with DynCFS 4.0.0
+using the same pygrnwang 4.0.0 installation.
 It combined two source mechanisms and evaluated six geometries at
 receiver depths of 3, 5 and 7 km, with friction 0.4 and Skempton coefficient
 0.25. The QSSP runs used the full Wenchuan input model, a 252 s spectral
@@ -186,8 +186,8 @@ display or saturation of the color scale.
 Joint calculation in 4.0.0 cut total time by **42.3% for Wenchuan**. For
 Ludian, total time increased by **5.4%**. These are single full-grid timings
 from `run.json`. Each total sums the three completed stages, excluding
-plotting, validation, job setup and a failed harness launch before Wenchuan
-synthesis. Dynamic library time includes travel-time tables, the solver,
+plotting, validation, job setup and unsuccessful runs.
+Dynamic library time includes travel-time tables, the solver,
 output conversion where needed and the library checks. Speedup is the
 reference time divided by the new time. Values below one indicate a slowdown.
 

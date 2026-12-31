@@ -1,10 +1,10 @@
 # DynCFS manuals
 
-[English manual](index.md) · [中文手册](zh/index.md)
+[English manual](https://zhou-jiangcheng.github.io/dyncfs/) · [中文手册](https://zhou-jiangcheng.github.io/dyncfs/zh/)
 
-From the DynCFS repository root, follow the [installation guide](installation.md) and run the [three-receiver example](quickstart.md). The [validation record](validation.md) gives the expected results.
+From the DynCFS repository root, follow the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) and run the [three-receiver example](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html). The [validation record](https://zhou-jiangcheng.github.io/dyncfs/validation.html) gives the expected results.
 
-从 DynCFS 仓库根目录开始，按[安装说明](zh/installation.md)配置环境，再运行[三个接收点算例](zh/quickstart.md)。可按[结果验证](zh/validation.md)核对输出。
+从 DynCFS 仓库根目录开始，按[安装说明](https://zhou-jiangcheng.github.io/dyncfs/zh/installation.html)配置环境，再运行[三个接收点算例](https://zhou-jiangcheng.github.io/dyncfs/zh/quickstart.html)。可按[结果验证](https://zhou-jiangcheng.github.io/dyncfs/zh/validation.html)核对输出。
 
 ## Build both manuals / 构建双语手册
 

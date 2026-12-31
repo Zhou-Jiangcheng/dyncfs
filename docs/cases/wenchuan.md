@@ -40,9 +40,10 @@ synthesis. See [validation](../validation.md) for the 3.1.1 and
 separate-depth comparisons.
 
 Check the requested stages in `runs/wenchuan/run.json` for
-`"status": "complete"`. An interrupted run can resume with the same
-commands and unchanged inputs. Completed stages are skipped. Use a fresh
-directory after changing the solver, inputs or grid. The `--force-stage`
+`"status": "complete"`. To resume, repeat the same commands. Completed stages are skipped.
+The runner checks the full input files, including the original INI, and the
+core source files against the hashes in `run.json`. Use a fresh directory
+if any file, package version, solver or grid has changed. The `--force-stage`
 option can replace existing results.
 
 ## Read and check the files
@@ -199,8 +200,8 @@ changes and writes `library_selection.json` for the dynamic grid. Check this
 file before reusing a library, as the selected nodes can cover less than
 the ranges in the INI.
 
-The original scripts in `examples/wenchuan/` assume local paths and
-some expect existing libraries. For example, the map scripts set 0.05°
-spacing. To reproduce the 0.01° maps above, use the commands on this page.
+Run the standalone scripts from `examples/wenchuan/` so the relative paths
+in `wenchuan.ini` resolve correctly. Some scripts require existing libraries.
+The standalone map scripts use 0.05° spacing. To reproduce the 0.01° maps above, use the commands on this page.
 For your own inputs see [configuration](../configuration.md) and
 [output conventions](../guides/outputs.md).

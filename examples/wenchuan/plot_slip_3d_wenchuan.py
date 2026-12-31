@@ -17,12 +17,11 @@ plt.rcParams.update(
 )
 
 if __name__ == "__main__":
-    path_input = "/e/dyncfs_data/wenchuan/input"
+    path_input = os.path.join(os.path.dirname(__file__), "input")
     elev = 20
     azim = 170
     nt_cut = -1
     sampling_interval_stf = 0.5
-    path_input = path_input
     plane_inds = [1, 2, 3, 4, 5]
     plane_shapes = [[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]
 

@@ -36,8 +36,10 @@ def read_cfs_static_along_time(config: CfsConfig):
 
 
 if __name__ == "__main__":
-    path_input = "/e/dyncfs_data/wenchuan/input"
-    path_output = "/e/dyncfs_data/wenchuan/output/results/dynamic"
+    config = CfsConfig()
+    config.read_config("wenchuan.ini")
+    path_input = config.path_input
+    path_output = config.path_output_results_dynamic
 
     num_dip = 6
     zoom_strike, zoom_dip = 1, 1
@@ -62,8 +64,6 @@ if __name__ == "__main__":
     )
     sub_slip_rate_time = temp * source_array[:, 8][:, None]
 
-    config = CfsConfig()
-    config.read_config("wenchuan.ini")
     config.source_inds = [2]
     config.source_shapes = [[21, 10]]
     config.obs_inds = [1]

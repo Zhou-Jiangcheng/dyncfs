@@ -4,6 +4,7 @@ If extract_case_baselines.py has been run, displayed colors are also compared
 with the repository PDFs; that comparison does not recover old CSV/NPY values.
 """
 import argparse
+from datetime import date
 import importlib.util
 import json
 from pathlib import Path
@@ -202,9 +203,11 @@ def main():
     colors = BASE/"pdf-colors.json"
     reference = json.loads(colors.read_text())["figures"] if colors.exists() else None
     report_file = ROOT/"docs/_build/case-reruns/comparison.json"
+    report_file.parent.mkdir(parents=True, exist_ok=True)
     report = json.loads(report_file.read_text()) if report_file.exists() else {
         "baseline":"Repository PDF display colors only; original CSV/NPY unavailable.",
-        "date":"2026-09-14","figures":{}}
+        "figures":{}}
+    report["date"] = date.today().isoformat()
     functions = {"ludian":ludian,"wenchuan-plane":wenchuan_plane,"wenchuan-static":wenchuan_static}
     for name in functions if args.figure=="all" else [args.figure]:
         report["figures"][name] = functions[name](reference)

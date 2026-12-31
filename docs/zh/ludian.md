@@ -27,7 +27,8 @@ python docs/examples/run_case_studies.py --case ludian --output-dir runs/ludian 
 实测使用 DynCFS 和 pygrnwang 4.0.0，设置 20 个工作进程。静态建库与计算耗时 **11.3 s**，动态建库 **402.0 s**，动态合成 **70.3 s**。与 3.1.1 及逐接收深度计算的比较见[结果验证](validation.md)。
 
 检查 `runs/ludian/run.json`，所选阶段完成时状态为 `"status": "complete"`。
-若运行中断，原样重复命令可跳过已完成的阶段。更改输入、网格或求解器后，另选新目录。
+运行中断后，重复同一命令可跳过已完成的阶段。脚本会按 `run.json` 中的哈希值核对原始 INI、其他输入文件和核心源码的完整内容。
+即使只修改了原始 INI 中的路径，也要另选输出目录。更换软件版本、求解器或网格时也应使用新目录。
 `--force-stage` 会重新执行指定阶段，可能覆盖已有结果。
 
 ## 读取和核对结果
