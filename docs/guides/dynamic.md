@@ -67,6 +67,23 @@ source depth, receiver depth and distance. The reader combines these traces
 with the source moment tensor to return six stress components. To reduce
 memory use, set [`receiver_depth_batch_size`](../configuration.md) in `[dynamic]`.
 
+QSSP2027 estimates slowness and spherical harmonic degrees by default.
+Use the [spectral settings](../configuration.md) to change the tolerance or
+reproduce a fixed calculation. Preserve `qssp2027_model.dat` alongside the
+metadata when moving the library.
+
+### Receivers at the source depth
+
+For a point source and a receiver at the same depth but a positive
+epicentral distance, QSSP2027 can evaluate the fitted high-degree term
+using its [Abel limit](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html).
+At zero distance the node lies at the point-source singularity. Its stored
+stress depends on the truncation. Even a nearby receiver can give this node
+positive weight during interpolation. DynCFS warns and keeps the original
+weights and all traces. Inspect the contributing grid nodes before using
+ΔCFS. For separated receivers, choose a grid that covers the requested
+distances without interpolating through the singularity.
+
 ## Build and synthesize from Python
 
 For your own `case.ini`, save the script beside the INI as `dynamic_fault.py`
@@ -143,7 +160,11 @@ A missing tensor raises `FileNotFoundError`; a receiver-count mismatch
 raises `ValueError`. The high-level loader converts NED to ENU for the
 correction stage.
 
-A finite `max_slowness` is also required. For QSEIS2027, its default is
+The correction requires a finite positive slowness bound. For QSSP2027,
+`max_slowness=0` requests automatic spectral slowness. DynCFS independently
+uses `1/min(positive Vs) + 0.1` s/km from the saved library model for tail
+handling and zero-frequency correction. A positive manual value applies to
+both stages. For QSEIS2027, the default is
 None, so `correct_zero_freq=True` alone does not apply the correction.
 The loader warns, but still requires the static file.
 Select a justified slowness bound in custom settings or assign

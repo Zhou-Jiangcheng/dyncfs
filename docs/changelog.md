@@ -11,6 +11,18 @@ Install [pygrnwang 4.0.0 or later](installation.md). Static calculations still u
 
 Both solvers share calculations across receiver depths and write `float32` binary waveforms directly. QSSP2027 stores 20 independent stress traces per source depth, receiver depth and distance. Adjust the optional [receiver depth batch size](configuration.md) to limit memory use.
 
+QSSP2027 now defaults to automatic slowness and degree estimates with a
+spectral tolerance of `1e-4`. Both pygrnwang and the QSSP2027 executable
+must support `harmonic_tolerance`. To read a fixed QSSP2027 library, provide its original
+three positive [spectral settings](configuration.md) and leave
+`harmonic_tolerance` unset. To switch to adaptive truncation, rebuild it in a
+fresh directory. Keep the saved model for late-time processing.
+
+DynCFS checks `spectral_revision` when reading a QSSP2027 library. It warns
+about older automatic spectra and same-depth point-source traces. A separate
+warning identifies [interpolation through a point-source singularity](guides/dynamic.md).
+The weights and stress samples are preserved.
+
 **Migrating an existing case.** Keep the original INI, source files and results. Set `path_output` in a copy of the INI to a fresh directory and run `--create-dynamic-lib` before computing the receiver histories. The directory names are unchanged. Libraries from QSEIS2025 or QSSP2020, and those without a backend marker, require a new calculation. Editing the metadata alone cannot convert the records. For zero-frequency correction, prepare matching static tensors in the new output tree first.
 
 ## 3.1.1

@@ -33,7 +33,7 @@
 - **追踪接收断层上的应力演化。** [汶川算例](https://zhou-jiangcheng.github.io/dyncfs/zh/wenchuan.html)对比最终静态应力、不同破裂时刻的准静态应力和完整动态应力时程。
 - **绘制固定深度的应力分布。** 可指定接收面机制，也可根据区域应力场求最优取向面。[鲁甸算例](https://zhou-jiangcheng.github.io/dyncfs/zh/ludian.html)将动态 ΔCFS 峰峰值与地震目录位置对照。
 - **核对应力投影。** 输出六个应力张量分量以及法向和剪切应力，可按[应力约定](https://zhou-jiangcheng.github.io/dyncfs/zh/conventions.html)检查摩擦系数和孔隙压力项的影响。
-- **建立和复用格林函数库。** 静态计算采用 EDGRN2/EDCMP2。动态计算可选择水平分层半空间模型 [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) 或球形地球模型 [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027)。两个动态后端均支持同时计算多个接收深度，直接写入 `float32` 二进制文件。
+- **建立和复用格林函数库。** 静态计算采用 EDGRN2/EDCMP2。动态计算可选择水平分层半空间模型 [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) 或球形地球模型 [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027)。两个动态后端均支持同时计算多个接收深度，直接写入 `float32` 二进制文件。QSSP2027 默认[自动估算慢度并自适应调整球谐截断](https://zhou-jiangcheng.github.io/dyncfs/zh/configuration.html)。
 
 ## 快速安装
 

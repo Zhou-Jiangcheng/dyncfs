@@ -18,6 +18,7 @@ import pandas as pd
 from scipy import signal
 from tqdm import tqdm
 
+from pygrnwang import create_qssp2027 as _qssp_inputs
 from pygrnwang.create_qssp2027_bulk import (
     pre_process_qssp2027,
     create_grnlib_qssp2027_parallel,
@@ -59,6 +60,26 @@ def _check_backend(info, use_spherical):
         )
 
 
+def _qssp_controls(config):
+    """Use the original keyword set for fixed runs with older pygrnwang builds."""
+    controls = dict(max_slowness=config.max_slowness, min_harmonic=config.min_harmonic,
+                    max_harmonic=config.max_harmonic)
+    if config.harmonic_tolerance in (None, 0) and all(
+        value is not None and value > 0 for value in controls.values()
+    ):
+        return controls
+    resolve = getattr(_qssp_inputs, "resolve_harmonic_tolerance", None)
+    if resolve is None:
+        raise RuntimeError(
+            "Automatic or adaptive degrees require pygrnwang and QSSP2027 "
+            "with harmonic_tolerance support. Update both before building the library."
+        )
+    controls["harmonic_tolerance"] = resolve(
+        **controls, harmonic_tolerance=config.harmonic_tolerance
+    )
+    return controls
+
+
 def create_dynamic_lib(config: CfsConfig):
     """Build native float32 stress kernels for all requested receiver depths."""
     flags = config.output_observables
@@ -93,7 +114,6 @@ def create_dynamic_lib(config: CfsConfig):
             spec_time_window=max(config.spec_time_window, native_window),
             sampling_interval=config.sampling_interval_cfs,
             max_frequency=config.max_frequency,
-            max_slowness=config.max_slowness,
             anti_alias=config.anti_alias,
             turning_point_filter=config.turning_point_filter,
             turning_point_d1=config.turning_point_d1,
@@ -103,8 +123,7 @@ def create_dynamic_lib(config: CfsConfig):
             gravity_harmonic=config.gravity_harmonic,
             cal_sph=config.cal_sph,
             cal_tor=config.cal_tor,
-            min_harmonic=config.min_harmonic,
-            max_harmonic=config.max_harmonic,
+            **_qssp_controls(config),
             source_radius=config.source_radius,
             source_duration=config.wavelet_duration * config.sampling_interval_cfs,
             output_observables=config.output_observables,
@@ -180,9 +199,51 @@ def _output_samples(info, use_spherical):
     return count
 
 
+def _qssp_tail_slowness(path_green):
+    """Keep the late-time bound independent of QSSP's automatic spectral cutoff."""
+    # Use the exact layers retained when building this library, even after a move.
+    model = os.path.join(path_green, "qssp2027_model.dat")
+    vs = np.loadtxt(model, skiprows=1, usecols=3, ndmin=1)
+    solid = vs[np.isfinite(vs) & (vs > 0)]
+    if not solid.size:
+        raise ValueError("QSSP stress tail processing requires a positive shear speed.")
+    return float(1.0 / solid.min() + 0.1)
+
+
+def _check_qssp_revision(info):
+    """Identify earlier spectra or waveforms that may need recomputing."""
+    if info.get("spectral_revision", 0) >= 3:
+        return
+    if info.get("harmonic_tolerance") or any(
+            info.get(name) == 0 for name in ("max_slowness", "min_harmonic", "max_harmonic")):
+        warnings.warn(
+            "This QSSP2027 library predates spectral revision 3. Rebuild automatic "
+            "spectra and waveforms before comparing stress and ΔCFS.",
+            RuntimeWarning, stacklevel=3,
+        )
+    elif info.get("source_radius", 0) <= 0:
+        # Fortran input depths are rounded to the nearest 0.01 km.
+        sources = {round(float(z), 2) for z in info.get("event_depth_list", ())}
+        if any(round(float(z), 2) in sources for z in info.get("receiver_depth_list", ())):
+            warnings.warn(
+                "This QSSP2027 library may contain earlier same-depth point-source "
+                "waveforms. Resynthesize them with spectral revision 3 or later "
+                "before comparing stress and ΔCFS.",
+                RuntimeWarning, stacklevel=3,
+            )
+
+
+def _read_green_info(path_green):
+    """Check a library once on load for both batch and single-point calls."""
+    with open(os.path.join(path_green, "green_lib_info.json"), encoding="utf-8") as stream:
+        info = json.load(stream)
+    if info.get("backend") == "qssp2027":
+        _check_qssp_revision(info)
+    return info
+
+
 def _load_green_info(config):
-    with open(os.path.join(config.path_green_dynamic, "green_lib_info.json"), "r") as fr:
-        info = json.load(fr)
+    info = _read_green_info(config.path_green_dynamic)
     available = _output_samples(info, config.use_spherical)
     if available != config.sampling_num:
         raise ValueError(
@@ -193,6 +254,18 @@ def _load_green_info(config):
     _check_backend(info, config.use_spherical)
     if not math.isclose(info["sampling_interval"], config.sampling_interval_cfs, rel_tol=1e-10):
         raise ValueError("Library sampling interval differs from sampling_interval_cfs.")
+    if config.use_spherical:
+        requested = _qssp_controls(config)
+        # Older QSSP2027 libraries always used manual cutoffs.
+        requested.setdefault("harmonic_tolerance", 0.0)
+        for key, value in requested.items():
+            stored = info.get(key, 0.0 if key == "harmonic_tolerance" else None)
+            if stored != value:
+                raise ValueError(f"QSSP library {key}={stored}, requested {value}. "
+                                 "Rebuild in a new directory or use the original settings.")
+        if config.max_slowness == 0:
+            # Compute once, before distributing receivers to worker processes.
+            info["tail_slowness"] = _qssp_tail_slowness(config.path_green_dynamic)
     return info
 
 
@@ -240,6 +313,17 @@ def _interpolated_stress(
     src = _depth_nodes(source_depth, info.get("event_depth_list"))
     rec = _depth_nodes(obs_depth, info.get("receiver_depth_list"))
     distances = _distance_nodes(distance, info)
+    # A noncoincident request can still assign a positive weight to the
+    # singular grid node. Keep the original weights and the complete trace.
+    if (use_spherical and info.get("source_radius", 0) <= 0
+            and any(d == 0 and w > 0 for d, w in distances)
+            and any(round(float(s), 2) == round(float(r), 2) and ws * wr > 0
+                    for (s, ws), (r, wr) in product(src, rec))):
+        warnings.warn(
+            "Stress interpolation includes a coincident QSSP2027 point-source node. "
+            "Its cutoff-dependent stress can affect ΔCFS even at a nearby receiver.",
+            RuntimeWarning, stacklevel=2,
+        )
     result = np.zeros((6, n_samples))
     earliest_p, latest_phase = np.inf, 0.0
     for (z_src, ws), (z_rec, wr), (dist, wd) in product(src, rec, distances):
@@ -318,9 +402,10 @@ def synthesize_dynamic_stress(
     :return: stress_ned, shape is (sampling_num, 6)
     """
     if green_info is None:
-        with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
-            green_info = json.load(fr)
+        green_info = _read_green_info(path_green)
     _check_backend(green_info, use_spherical)
+    if use_spherical and max_slowness == 0:
+        max_slowness = green_info.get("tail_slowness") or _qssp_tail_slowness(path_green)
     sampling_num = _output_samples(green_info, use_spherical)
     srate_cfs = 1 / green_info["sampling_interval"]
 
@@ -602,8 +687,7 @@ def cal_cfs_dynamic_single_point_fm(
         source_array = np.load(source_array)
 
     if green_info is None:
-        with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
-            green_info = json.load(fr)
+        green_info = _read_green_info(path_green)
 
     stress_ned = load_or_synthesize_stress_ned(
         path_green=path_green,
@@ -732,8 +816,7 @@ def cal_cfs_dynamic_single_point_opt_rake(
         source_array = np.load(source_array)
 
     if green_info is None:
-        with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
-            green_info = json.load(fr)
+        green_info = _read_green_info(path_green)
 
     # Synthesize (or load cached) dynamic stress in NED axis: [nn, ne, nd, ee, ed, dd]
     stress_ned = load_or_synthesize_stress_ned(
@@ -898,8 +981,7 @@ def cal_cfs_dynamic_single_point_oop(
     if isinstance(source_array, str):
         source_array = np.load(source_array)
     if green_info is None:
-        with open(os.path.join(path_green, "green_lib_info.json"), "r") as fr:
-            green_info = json.load(fr)
+        green_info = _read_green_info(path_green)
 
     stress_ned = load_or_synthesize_stress_ned(
         path_green=path_green,

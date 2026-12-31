@@ -87,6 +87,64 @@ $$
 
 Reversing $\mathbf d$ alone changes the sign of $\Delta\tau$. Reversing both vectors leaves (4.1) and (4.2) unchanged. This explains the sign convention in `plane2nd`. Replacing (4.2) with the magnitude of the shear traction would lose the sign of loading along the chosen rake.
 
+## How QSSP truncation affects a fixed receiver
+
+Compare two [QSSP2027 truncations](configuration.md) on the same grid.
+Use $\delta$ for their difference and represent each rotated, baseline-corrected
+unit-moment response as a symmetric matrix $\mathbf K_{jb}$ at node $b$ for
+patch $j$. With identical moment rates and nonnegative interpolation weights
+$w_{jb}$, subtract the two convolutions and apply the triangle inequality.
+Before optional tail or zero-frequency processing this gives
+
+$$
+\begin{aligned}
+\delta\Delta\boldsymbol\sigma_e[i]
+ &=\Delta t\sum_{j,k}\dot M_j[k]
+   \sum_b w_{jb}\,\delta\mathbf K_{jb}[i-k],\\
+\max_i\|\delta\Delta\boldsymbol\sigma_e[i]\|_F
+ &\le \sum_j\left(\Delta t\sum_k|\dot M_j[k]|\right)
+    \sum_b w_{jb}\max_i\|\delta\mathbf K_{jb}[i]\|_F.
+\end{aligned}
+$$
+
+Here $\|\cdot\|_F$ is the Frobenius norm of the full tensor, so the three
+off-diagonal components each enter twice in its square. For a nonnegative
+source time function the first factor in parentheses equals $M_{0j}$.
+By stress symmetry, equations (1), (4.1) and (4.2) give a single double
+contraction on a fixed plane with prescribed rake,
+
+$$
+\begin{aligned}
+\mathbf P&=\tfrac12(\mathbf d\mathbf n^T+\mathbf n\mathbf d^T)
+  +\mu\left(\mathbf n\mathbf n^T-\tfrac B3\mathbf I\right),\\
+\delta\Delta\mathrm{CFS}[i]&=\mathbf P:\delta\Delta\boldsymbol\sigma_e[i].
+\end{aligned}
+$$
+
+The shear and normal terms are orthogonal because $\mathbf d^T\mathbf n=0$.
+Their squared norms are $1/2$ and $\mu^2(1-2B/3+B^2/3)$ since
+$\|\mathbf n\mathbf n^T\|_F^2=1$ and $\|\mathbf I\|_F^2=3$.
+Cauchy–Schwarz therefore yields
+
+$$
+|\delta\Delta\mathrm{CFS}[i]|
+\le \sqrt{\tfrac12+\mu^2(1-2B/3+B^2/3)}
+\,\|\delta\Delta\boldsymbol\sigma_e[i]\|_F .
+$$
+
+This bounds an **absolute** change in Pa between two runs. Opposing slip
+contributions or nearly cancelling shear and normal terms can leave a small
+ΔCFS. A spectral tolerance alone cannot guarantee the same relative error in
+ΔCFS. For optimized receiver orientations, compare the final histories and
+the selected orientations separately.
+
+At equal depth the point-source response is singular at zero epicentral
+distance. If this grid node $b_0$ has $w_{jb_0}>0$, the first bound includes
+$w_{jb_0}\max_i\|\delta\mathbf K_{jb_0}[i]\|_F$. Even for a receiver away
+from the source, that term can be sensitive to the cutoff. Comparing two
+finite truncations still quantifies the change in ΔCFS, but cannot establish
+a finite point-source stress at the singularity.
+
 ## Selecting a slip direction from total stress
 
 Define the absolute Coulomb failure stress on a candidate plane and the full stress tensor at the receiver by

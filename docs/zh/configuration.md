@@ -94,7 +94,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | 参数 | 默认值及作用 |
 |---|---|
 | `layered`、`wavenumber_sampling_rate` | `True`、12。后者也传给 QSEIS2027，控制波数采样 |
-| `max_slowness` | QSEIS2027 为 `None`，QSSP2027 为 `1/min(非零 Vs)+0.1`，单位 s/km |
+| `max_slowness` | QSEIS2027 为 `None`，QSSP2027 为 `0`，自动估算频谱慢度上限 |
 | `anti_alias`、`free_surface` | 0.01、`True`。开启自由表面效应时传入 QSEIS2027 的值为 0，传入 QSSP2027 自由表面过滤参数的值为 1 |
 | `wavelet_duration` | 5 个应力采样间隔，传给 QSSP2027 前转换为秒 |
 | `output_observables` | QSEIS2027 共 5 项，索引 3 启用应力。QSSP2027 共 11 项，索引 5 启用应力 |
@@ -105,11 +105,35 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `turning_point_filter`、`turning_point_d1`、`turning_point_d2` | 0、0、0 |
 | `gravity_fc`、`gravity_harmonic`、`physical_dispersion` | 0、0、0 |
 | `cal_sph`、`cal_tor` | 1、1，计算球型和环型分量 |
-| `min_harmonic`、`max_harmonic` | 6000、25000 |
+| QSSP `min_harmonic`、`max_harmonic` | 0、0，自动估算球谐度 |
+| QSSP `harmonic_tolerance` | 默认省略，自动模式下取 `1e-4` |
+
+## QSSP2027 球谐截断
+
+当 `use_spherical=True` 且 `default_config=True` 时，程序自动估算慢度上限和球谐度，并启用自适应截断。若需自定义，设 `default_config=False`，在完整 INI 中修改相应条目。以下片段显式指定相同的自动设置。
+
+```ini
+[dynamic]
+max_slowness = 0
+min_harmonic = 0
+max_harmonic = 0
+harmonic_tolerance = 1e-4
+output_observables = [0,0,0,0,0,1,0,0,0,0,0]
+```
+
+- 前三项可独立设为 0，表示自动估算对应参数。正的 `max_slowness` 单位为 s/km。两个球谐度参数均为整数。正的 `min_harmonic` 限定低频球谐度的搜索范围，最终截断值可能高于或低于这个数。若 `max_harmonic` 为正，则它限制计算的最高球谐度，且不得小于 `max(12, min_harmonic)`。
+- 省略容差时，只要前三项中有一项为 0，容差就取 `1e-4`。三项均为正且省略容差时，沿用原有固定截断方案。显式设置 `harmonic_tolerance=0` 可关闭自适应截断，取 0 与 1 之间的值可开启。
+- 容差控制的是频谱截断误差估计。请用更严格的设置复算，对比带符号的应力与 ΔCFS 时程，尤其要核对近源或震源与接收点同深度的结果。详见[截断误差对 ΔCFS 的影响](derivation.md)和 [QSSP2027 数学推导](https://zhou-jiangcheng.github.io/pygrnwang/zh/qssp2027-derivation.html)。
+
+请同时更新 pygrnwang 并重新编译 QSSP2027。自动估算、自适应截断或点源与接收点同深度时，新版 pygrnwang 要求 `qssp2027.log` 包含 `QSSP2027 spectral revision 3`。读取受影响的旧库时，DynCFS 会发出警告。自动估算或自适应截断的频谱和波形需要重算。固定截断且容差为零时，可复用兼容的径向谱，重新合成点源同深度波形。新库元数据中的 `spectral_revision` 会使旧应力缓存失效。
+
+检查 `qssp2027.log` 中是否出现 `harmonic tolerance unmet`。达到计算上限时，程序即使没有满足指定容差也可能写出结果。此时应核对拐点过滤设置，必要时提高上限，复算对比后再使用这些波形。
+
+批量合成前，DynCFS 会逐项核对这四个参数与 `green_lib_info.json`。没有容差记录的旧 QSSP2027 库按容差 0 处理。复用旧库时请设置建库时的三个正值，改变设置时请在独立输出目录重新建库。
 
 ## 自定义求解器
 
-使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面截取汶川配置的求解器设置，其中五项输出开关适用于 QSEIS2027。切换到 QSSP2027 时请改用十一项开关，并设置正的慢度上限。
+使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面截取汶川配置的求解器设置，其中五项输出开关适用于 QSEIS2027。切换到 QSSP2027 时请改用上面的十一项开关和数值型慢度设置。
 
 ```{literalinclude} ../../examples/wenchuan/wenchuan.ini
 :language: ini

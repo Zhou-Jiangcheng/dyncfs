@@ -87,6 +87,43 @@ $$
 
 只反转 $\mathbf d$ 会改变 $\Delta\tau$ 的符号，同时反转两个向量则式 (4.1) 和 (4.2) 都不变。这解释了 `plane2nd` 的定向约定。若将式 (4.2) 换成切向牵引的模，就无法区分沿指定滑动方向的加载与卸载。
 
+## QSSP 球谐截断对固定接收断层的影响
+
+在相同网格上比较两组 [QSSP2027 截断设置](configuration.md)，用 $\delta$ 表示两次计算之差。将子断层 $j$ 在节点 $b$ 处完成旋转和基线校正的单位地震矩响应写成对称矩阵 $\mathbf K_{jb}$。两次计算使用相同矩率和非负插值权重 $w_{jb}$。将两组卷积相减，再用三角不等式，可得尾段处理或零频校正前的应力差及其上界。
+
+$$
+\begin{aligned}
+\delta\Delta\boldsymbol\sigma_e[i]
+ &=\Delta t\sum_{j,k}\dot M_j[k]
+   \sum_b w_{jb}\,\delta\mathbf K_{jb}[i-k],\\
+\max_i\|\delta\Delta\boldsymbol\sigma_e[i]\|_F
+ &\le \sum_j\left(\Delta t\sum_k|\dot M_j[k]|\right)
+    \sum_b w_{jb}\max_i\|\delta\mathbf K_{jb}[i]\|_F.
+\end{aligned}
+$$
+
+这里 $\|\cdot\|_F$ 是完整张量的 Frobenius 范数，因此求平方时，三个非对角分量各计两次。当震源时间函数非负时，括号内的矩率绝对值积分等于 $M_{0j}$。对于给定滑动角的固定接收断层，根据应力对称性，可将式 (1)、(4.1) 和 (4.2) 合并为一次张量双点积。
+
+$$
+\begin{aligned}
+\mathbf P&=\tfrac12(\mathbf d\mathbf n^T+\mathbf n\mathbf d^T)
+  +\mu\left(\mathbf n\mathbf n^T-\tfrac B3\mathbf I\right),\\
+\delta\Delta\mathrm{CFS}[i]&=\mathbf P:\delta\Delta\boldsymbol\sigma_e[i].
+\end{aligned}
+$$
+
+因为 $\mathbf d^T\mathbf n=0$，剪切项与法向及孔压项正交。又因 $\|\mathbf n\mathbf n^T\|_F^2=1$、$\|\mathbf I\|_F^2=3$，这两项的范数平方分别为 $1/2$ 和 $\mu^2(1-2B/3+B^2/3)$。由柯西–施瓦茨不等式可得
+
+$$
+|\delta\Delta\mathrm{CFS}[i]|
+\le \sqrt{\tfrac12+\mu^2(1-2B/3+B^2/3)}
+\,\|\delta\Delta\boldsymbol\sigma_e[i]\|_F .
+$$
+
+该式约束的是两次计算之间的**绝对差异**，单位为 Pa。不同子断层的贡献可能互相抵消，剪应力项与法向应力项也可能几乎抵消。因此，频谱截断容差不能保证 ΔCFS 具有同样的相对精度。若在每次计算中重新确定最优方向，请分别核对最终时程和所选方向。
+
+同深度且震中距为零时，点源响应存在奇异性。如果该节点 $b_0$ 的插值权重 $w_{jb_0}>0$，第一个上界中就会出现 $w_{jb_0}\max_i\|\delta\mathbf K_{jb_0}[i]\|_F$。即使实际接收点远离点源，该项也可能对截断位置敏感。比较两次有限截断仍能量化 ΔCFS 的变化，但不能证明点源处存在有限的应力值。
+
 ## 用总应力确定滑动方向
 
 对每个候选面，定义其库仑破裂应力以及接收点处的总应力张量

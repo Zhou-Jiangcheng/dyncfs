@@ -107,6 +107,13 @@ and project traction onto the receiver plane. For QSSP2027, the −20 s
 start adds five native samples at 4 s spacing. All 32 requested samples
 are retained after alignment.
 
+Two further QSSP2027 tests use an 80 km source with automatic bounds and
+a 7 km source with fixed bounds. In the latter, one of the two kernels at
+300 km is at the source depth. Each contributes half the interpolated
+stress. This verifies the tensor interpolation and ΔCFS projection
+independently of the choice of harmonic cutoff. To assess convergence,
+repeat the calculation with a higher cutoff.
+
 The results below predate the adaptive summation update in QSSP2027.
 They document the original migration test. For a new library, check
 convergence with the installed solver.
@@ -128,9 +135,11 @@ window, a 0.0625 Hz cutoff and a 0.3 s/km slowness limit.
 
 **Check harmonic convergence.** With `min_harmonic=60` and `max_harmonic=800`,
 the QSSP2020 and QSSP2027 ΔCFS histories differed by 52.49%. This small
-test grid checks the interface. Increase the harmonic limits, confirm that
-the solver actually computes higher degrees and compare the histories at
-the target distances and frequencies.
+test grid checks the interface. These historical results use fixed settings.
+For [automatic truncation](configuration.md), reduce the tolerance and
+check any degree cap. Confirm that the solver actually computes higher
+degrees and compare the signed histories at the target distances and
+frequencies.
 
 ## Check the two earthquake examples
 

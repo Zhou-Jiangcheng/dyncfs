@@ -145,7 +145,7 @@ With `[default_config] default_config=True`, the parser calls
 |---|---|
 | Static `wavenumber_sampling_rate` | 12; also forwarded to QSEIS2027 |
 | Static `layered` | True |
-| `max_slowness` | None for QSEIS2027; `1/min(nonzero Vs)+0.1` s/km for QSSP2027 |
+| `max_slowness` | `None` for QSEIS2027, `0` for automatic QSSP2027 spectral slowness |
 | `anti_alias`, `free_surface` | 0.01, True |
 | `wavelet_duration` | 5 CFS samples; converted to seconds for QSSP |
 | `output_observables` | QSEIS: `[0,0,0,1,0]`; QSSP: 11 entries with index 5 enabled |
@@ -161,7 +161,8 @@ With `[default_config] default_config=True`, the parser calls
 | `turning_point_filter`, `turning_point_d1`, `turning_point_d2` | 0, 0, 0 |
 | `gravity_fc`, `gravity_harmonic` | 0, 0 |
 | `cal_sph`, `cal_tor` | 1, 1 |
-| `min_harmonic`, `max_harmonic` | 6000, 25000 |
+| QSSP `min_harmonic`, `max_harmonic` | 0, 0 for automatic degree estimates |
+| QSSP `harmonic_tolerance` | Omitted by default, giving `1e-4` with automatic controls |
 | `physical_dispersion` | 0 |
 | Derived `spec_time_window` | Same as `time_window` |
 
@@ -171,19 +172,58 @@ QSEIS2027 and 1 in the QSSP2027 free-surface filter. With a negative
 QSSP start, the builder extends the native window and reserves at least
 that much time in the spectrum.
 
+## QSSP2027 harmonic truncation
+
+Set `use_spherical=True` with `default_config=True` to use automatic slowness,
+degree estimates and refinement. To customize them, use `default_config=False`
+and edit the corresponding entries in the full INI. The following excerpt
+selects the same automatic settings explicitly.
+
+```ini
+[dynamic]
+max_slowness = 0
+min_harmonic = 0
+max_harmonic = 0
+harmonic_tolerance = 1e-4
+output_observables = [0,0,0,0,0,1,0,0,0,0,0]
+```
+
+- Set any of the first three controls to zero for automatic estimation. A positive `max_slowness` is in s/km. A positive `min_harmonic` sets the end of the low-frequency degree search. The final cutoff may lie on either side of this value. A positive `max_harmonic` caps the calculation and must be at least `max(12, min_harmonic)`. Both degrees must be integers.
+- An omitted tolerance gives `1e-4` if any control is zero. Three positive controls with no tolerance retain the previous fixed schedule. Set `harmonic_tolerance=0` to disable refinement or select a value strictly between zero and one to enable it.
+- The tolerance controls a spectral truncation estimate. Check signed stress and ΔCFS histories against a tighter run, particularly near the source or when source and receiver depths coincide. See [how truncation affects ΔCFS](derivation.md) and the [QSSP2027 derivation](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html).
+
+Update pygrnwang and recompile QSSP2027 together. For automatic or adaptive
+calculations, or a point source with a receiver at the same depth, check
+`qssp2027.log` for `QSSP2027 spectral revision 3`. The new pygrnwang builder
+requires this marker before accepting the run. DynCFS warns when reading
+an affected older library. Rebuild automatic or adaptive spectra and
+waveforms. For fixed bounds with zero tolerance, resynthesize same-depth
+point-source waveforms from compatible radial spectra. The library metadata
+includes `spectral_revision`, so a rebuild also invalidates cached stresses.
+
+Check `qssp2027.log` for `harmonic tolerance unmet`.
+The solver can write output at the limit even when the requested tolerance
+is unmet. Check the turning-point filter, raise the cap if necessary and
+compare a fresh run before using those traces.
+
+DynCFS checks all four settings against `green_lib_info.json` before batch
+synthesis. An older QSSP2027 library without a tolerance uses zero. To retain
+those results, specify the original three positive controls. To change the
+settings, rebuild the library in a separate output directory.
+
 ## Custom solver settings
 
 With `default_config=False`, provide settings for both dynamic backends and the static solver as in the bundled INI. The receiver depth batch size remains optional.
 
 For static `layered=False`, supply Lamé parameters `lam` and `mu` in Pa.
 The library wrapper still prepares and invokes EDGRN before EDCMP.
-For custom dynamics, `max_slowness=None` becomes None and
+For QSEIS2027, `max_slowness=None` becomes None and
 `slowness_window=[0,0,0,0]` becomes None. Keep the stress observable enabled
 with the correct backend-specific list length.
 
 The following settings come from the Wenchuan INI. Its five-entry
 observable list selects QSEIS2027 stress. For QSSP2027, use the
-eleven-entry list and a positive `max_slowness` in s/km.
+eleven-entry list and a numeric `max_slowness` as shown above.
 
 ```{literalinclude} ../examples/wenchuan/wenchuan.ini
 :language: ini

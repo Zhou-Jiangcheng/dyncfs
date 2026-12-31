@@ -50,7 +50,7 @@ print(config.path_output_results_static)
 | {py:obj}`CfsConfig <dyncfs.configuration.CfsConfig>` | 创建配置对象。计算前先调用 `read_config`。 |
 | {py:obj}`CfsConfig.read_config <dyncfs.configuration.CfsConfig.read_config>` | 读取 INI，创建库和输出目录。类型 1 构造应力从 MPa 转为 Pa。相对路径从运行目录解析。 |
 | {py:obj}`CfsConfig.fixed_obs_depth_enabled <dyncfs.configuration.CfsConfig.fixed_obs_depth_enabled>` | 判断 CLI 和完整流程是否计算定深网格，只有 `fixed_obs_depth > 0` 时启用。 |
-| {py:obj}`CfsConfig.set_default <dyncfs.configuration.CfsConfig.set_default>` | 按 `use_spherical` 选择求解器默认参数。球形模型还会读取 `model.nd` 估算慢度上限。 |
+| {py:obj}`CfsConfig.set_default <dyncfs.configuration.CfsConfig.set_default>` | 按 `use_spherical` 选择求解器默认参数。球形模型默认由 QSSP2027 估算慢度和球谐度。 |
 | {py:obj}`CfsConfig.get_obs_region <dyncfs.configuration.CfsConfig.get_obs_region>` | 从接收点确定范围和步长，更新震源、接收点的共同参考点，返回参考点和接收点坐标。 |
 | {py:obj}`CfsConfig.copy <dyncfs.configuration.CfsConfig.copy>` | 默认深复制。使用 `deep=False` 时，列表等对象仍共享，NumPy 数组单独复制。 |
 
@@ -158,7 +158,9 @@ print(np.max(np.abs(cfs)), "Pa")
 以下接口属于 `dyncfs.cfs_dynamic`。`srate_stf` 输入 Hz，等于震源采样间隔的倒数。
 应力张量按北、东、下（NED）排列，单位 Pa。时间轴长度为 T，张量、向量和标量
 时程的形状分别为 `(T, 6)`、`(T, 3)` 和 `(T,)`。单点计算使用的静态校正目标
-`static_stress` 需转为东、北、上（ENU）顺序，并给出有限的 `max_slowness`。
+`static_stress` 需转为东、北、上（ENU）顺序，并给出正的 `max_slowness`。QSSP2027 也可传 `0`，由[库中的模型确定尾段慢度](dynamic.md)。
+
+读取 QSSP2027 库的元数据时会核对频谱版本。若插值时与点源重合的节点具有正权重，应力计算会发出警告，详见[接收点与震源同深度](dynamic.md)。
 
 | 接口 | 用途与检查方法 |
 |---|---|

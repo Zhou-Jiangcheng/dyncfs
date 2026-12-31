@@ -8,7 +8,7 @@ import ast
 import numpy as np
 import pandas as pd
 
-from .utils import read_nd, bool2int
+from .utils import bool2int
 from pygrnwang.geo import d2km, geographic_centroid
 
 
@@ -118,6 +118,7 @@ class CfsConfig(object):
         self.cal_tor: int = None  # type: ignore
         self.min_harmonic: int = None  # type: ignore
         self.max_harmonic: int = None  # type: ignore
+        self.harmonic_tolerance = None  # pygrnwang resolves the mode-dependent default
 
         self.default_config: bool = None  # type: ignore
 
@@ -332,10 +333,13 @@ class CfsConfig(object):
                 self.mu = float(config["static"]["mu"])
 
             # both in QSEIS2027 and QSSP2027
-            try:
-                self.max_slowness = float(config["dynamic"]["max_slowness"])
-            except:
-                self.max_slowness = None
+            if self.use_spherical:
+                self.max_slowness = config.getfloat("dynamic", "max_slowness", fallback=0.0)
+            else:
+                try:
+                    self.max_slowness = float(config["dynamic"]["max_slowness"])
+                except (KeyError, ValueError):
+                    self.max_slowness = None
             self.anti_alias = float(config["dynamic"]["anti_alias"])
             self.free_surface = config["dynamic"].getboolean("free_surface")
             self.wavelet_duration = int(config["dynamic"]["wavelet_duration"])
@@ -376,8 +380,12 @@ class CfsConfig(object):
             self.gravity_harmonic = int(config["dynamic"]["gravity_harmonic"])
             self.cal_sph = bool2int(config["dynamic"].getboolean("cal_sph"))
             self.cal_tor = bool2int(config["dynamic"].getboolean("cal_tor"))
-            self.min_harmonic = int(config["dynamic"]["min_harmonic"])
-            self.max_harmonic = int(config["dynamic"]["max_harmonic"])
+            self.min_harmonic = config.getint("dynamic", "min_harmonic", fallback=0)
+            self.max_harmonic = config.getint("dynamic", "max_harmonic", fallback=0)
+            self.harmonic_tolerance = (
+                config.getfloat("dynamic", "harmonic_tolerance", fallback=None)
+                if self.use_spherical else None
+            )
             self.physical_dispersion = bool2int(
                 config["dynamic"].getboolean("physical_dispersion")
             )
@@ -449,13 +457,7 @@ class CfsConfig(object):
             self.mu = 33701888000
 
         # both QSEIS2027 and QSSP2027
-        if self.use_spherical:
-            nd_model = read_nd(self.path_nd, with_Q=True)
-            # vp_max = np.max(nd_model[:, 1])  # km/s
-            vs_min = np.min(nd_model[nd_model[:, 2] != 0][:, 2])  # km/s
-            self.max_slowness = 1 / vs_min + 0.1  # s/km
-        else:
-            self.max_slowness = None
+        self.max_slowness = 0.0 if self.use_spherical else None
         self.anti_alias = 0.01
         self.free_surface = True
         self.wavelet_duration = 5
@@ -487,8 +489,9 @@ class CfsConfig(object):
         self.gravity_harmonic = 0
         self.cal_sph = 1
         self.cal_tor = 1
-        self.min_harmonic = 6000
-        self.max_harmonic = 25000
+        self.min_harmonic = 0
+        self.max_harmonic = 0
+        self.harmonic_tolerance = None
 
     def __copy__(self):
         """

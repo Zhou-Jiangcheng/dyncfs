@@ -37,7 +37,7 @@ Return True only when `fixed_obs_depth` is not None and is greater than zero. Us
 ```
 
 ```{py:method} dyncfs.configuration.CfsConfig.set_default()
-Assign the solver defaults listed in the configuration reference. Uses `use_spherical` and may read `path_nd` to derive QSSP slowness. Call only after basic settings are available. Returns None.
+Assign the solver defaults listed in the configuration reference. For `use_spherical=True`, delegate slowness and degree estimation to QSSP2027. Call only after basic settings are available. Returns None.
 ```
 
 ```{py:method} dyncfs.configuration.CfsConfig.get_obs_region()

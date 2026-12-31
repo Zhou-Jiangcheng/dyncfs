@@ -33,7 +33,7 @@ How soon does slip on one fault change the stress on another? DynCFS combines fi
 - **Follow stress through time.** Compare final static loading, quasi-static snapshots and dynamic stress histories on a receiver fault, as in the [Wenchuan example](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html).
 - **Map stress at a fixed depth.** Specify a receiver mechanism or use the regional stress field to find optimally oriented planes. The [Ludian example](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) compares peak-to-peak ΔCFS with earthquake locations.
 - **Check the projection.** Inspect all six stress components, normal and shear traction, friction and the pore pressure term using the [stress conventions](https://zhou-jiangcheng.github.io/dyncfs/conventions.html).
-- **Build and reuse Green’s functions.** EDGRN2/EDCMP2 provide the static solution. Use [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) for a layered half-space or [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027) for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly.
+- **Build and reuse Green’s functions.** EDGRN2/EDCMP2 provide the static solution. Use [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) for a layered half-space or [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027) for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly. QSSP2027 [estimates slowness and adapts the harmonic cutoff](https://zhou-jiangcheng.github.io/dyncfs/configuration.html) by default.
 
 ## Quick install
 

@@ -47,6 +47,12 @@ print("Peak absolute CFS (Pa)", np.max(np.abs(cfs), axis=1))
 
 两个求解器均可一次计算多个接收深度。QSEIS2027 使用 `receiver_depth_mode="multi"` 共享传播网格。QSSP2027 采用 `basis_mode="spgrn"`，对每个震源深度、接收深度和距离组合存储 20 条独立应力基响应。读库时将这些记录与震源矩张量组合，得到六分量应力。内存有限时，可在 `[dynamic]` 中设置 [`receiver_depth_batch_size`](configuration.md)。
 
+QSSP2027 默认自动估算慢度和球谐度。调整截断容差或复现固定参数计算的方法见[频谱设置](configuration.md)。迁移库时请随元数据保留 `qssp2027_model.dat`。
+
+### 接收点与震源同深度
+
+接收点与点源同深度且震中距大于零时，QSSP2027 可通过 [Abel 极限](https://zhou-jiangcheng.github.io/pygrnwang/zh/qssp2027-derivation.html)计算拟合的高阶参考项。若震中距也为零，该节点与点源重合，保存的应力取决于截断位置。即使实际接收点与震源相隔一定距离，插值时也可能给这个节点分配正权重。DynCFS 会发出警告，并保留原权重和全部波形。解释 ΔCFS 前请检查参与插值的节点。对于与震源分离的接收点，请选用覆盖目标距离且插值时避开奇点的网格。
+
 ## 从 Python 建库和合成
 
 将以下代码保存为 `dynamic_fault.py`，与自己的 `case.ini` 放在同一目录。从该目录运行 `python dynamic_fault.py`。使用绝对输入路径和独立输出目录。
@@ -86,7 +92,9 @@ QSSP2027 使用负的 `time_reduction` 时，原始记录及频谱都要为发�
 
 缺文件时出现 `FileNotFoundError`，点数不符时出现 `ValueError`。程序会把静态 NED 张量转换为校正所需的 ENU 顺序。
 
-零频校正还需要给 `max_slowness` 指定适当的有限值，单位 s/km。QSEIS2027 默认值为 `None`。仅开启 `correct_zero_freq` 时仍需提供静态文件，程序会发出警告，校正不会执行。可在自定义求解器配置中设置慢度上限，或读完配置后设置 `config.max_slowness`。
+零频校正还需要有限的正慢度上限，单位 s/km。QSSP2027 的 `max_slowness=0` 表示自动估算频谱慢度。DynCFS 另从库中保存的模型计算 `1/min(正 Vs)+0.1` s/km，用于尾段处理和零频校正。手动指定正慢度时，建库与尾段处理使用同一数值。
+
+QSEIS2027 默认值为 `None`。仅开启 `correct_zero_freq` 时仍需提供静态文件，程序会发出警告，校正不会执行。可在自定义求解器配置中设置慢度上限，或读完配置后设置 `config.max_slowness`。
 
 程序对应力求导，把应力率积分校正到静态目标，再积分恢复应力。窗口从最早参与合成的 P 到时开始。结束时刻考虑最晚的 P、S 到时和震源至接收点距离乘以慢度上限两者中的较大值，距离包含深度差。再加上 1.5 倍子波时长和至最后一个非零 STF 样点的时长，最后限制到输出时间窗内。至少需要两个样点。若参与插值的节点缺 P 到时，该节点保留原始基线，程序发出警告并跳过这个接收点的尾段和零频校正。
 

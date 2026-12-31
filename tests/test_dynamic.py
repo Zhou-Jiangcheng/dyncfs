@@ -2,6 +2,7 @@
 
 import json
 import unittest
+import warnings
 from unittest.mock import mock_open, patch
 
 import numpy as np
@@ -38,6 +39,17 @@ def kernel(values, p, s=None):
 
 
 class TimingTests(unittest.TestCase):
+    def test_qssp_automatic_slowness_preserves_late_stress(self):
+        pulse = np.zeros(64)
+        pulse[33] = 5
+        metadata = info(tail_slowness=0.4)
+        with patch.object(dynamic, "seek_qssp2027", return_value=kernel(pulse, 4, 10)):
+            opts = dict(metadata=metadata, use_spherical=True)
+            auto = synth([source(depth=100)], max_slowness=0, **opts)
+            manual = synth([source(depth=100)], max_slowness=0.4, **opts)
+            self.assertEqual(auto[33, 0], 5)
+            np.testing.assert_array_equal(auto, manual)
+
     def test_deep_source_tail_does_not_precede_arrivals(self):
         pulse = np.zeros(64)
         pulse[14:] = 1
@@ -116,6 +128,43 @@ class TimingTests(unittest.TestCase):
                 np.testing.assert_allclose(result[10:20, 0], 12 * (100 - dist) / 50)
                 np.testing.assert_allclose(result[20:, 0], 12)
 
+    def test_coincident_qssp_node_diagnostic_keeps_original_weights(self):
+        meta = info(grn_dist_range=[0, 10], grn_delta_dist=10, source_radius=0,
+                    event_depth_list=[10], receiver_depth_list=[10, 20])
+
+        def seek(receiver_depth_km, dist_km, **options):
+            return kernel((receiver_depth_km + dist_km) * (np.arange(64) >= 3), 3)
+
+        with patch.object(dynamic, "seek_qssp2027", side_effect=seek):
+            with self.assertWarnsRegex(RuntimeWarning, "coincident QSSP2027"):
+                data, *_ = dynamic._interpolated_stress("", meta, True, 10, 15, 5, 0, [], 64)
+            np.testing.assert_array_equal(data[:, 3:], 20)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", RuntimeWarning)
+                dynamic._interpolated_stress("", meta, True, 10, 15, 10, 0, [], 64)
+                dynamic._interpolated_stress("", meta, True, 10, 20, 0, 0, [], 64)
+                disk = dict(meta, source_radius=1)
+                dynamic._interpolated_stress("", disk, True, 10, 10, 0, 0, [], 64)
+
+    def test_qssp_legacy_warnings_and_stress_cache_version(self):
+        meta = info(event_depth_list=[10], receiver_depth_list=[10.004], source_radius=0)
+        saved = json.dumps(dict(meta, backend="qssp2027"))
+        with patch("builtins.open", mock_open(read_data=saved)):
+            with self.assertWarnsRegex(RuntimeWarning, "same-depth"):
+                loaded = dynamic._read_green_info("")
+            self.assertEqual(loaded, json.loads(saved))
+        with self.assertWarnsRegex(RuntimeWarning, "automatic"):
+            dynamic._check_qssp_revision(dict(meta, max_slowness=0))
+        new = dict(meta, spectral_revision=3)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            dynamic._check_qssp_revision(new)
+            dynamic._check_qssp_revision(dict(meta, receiver_depth_list=[10.006]))
+            dynamic._check_qssp_revision(dict(meta, source_radius=1))
+        args = ("", np.asarray([source()]), [0, 0, 10], 1, None, 0.4)
+        self.assertNotEqual(dynamic.stress_cache_signature(*args, meta, True),
+                            dynamic.stress_cache_signature(*args, new, True))
+
     def test_zero_weight_nodes_are_not_queried(self):
         meta = info(event_depth_list=[5, 10, 15])
         with patch.object(dynamic, "seek_qseis2027",
@@ -137,6 +186,7 @@ class QsspWindowTests(unittest.TestCase):
         cfg = CfsConfig()
         cfg.use_spherical = True
         cfg.wavelet_duration = 5
+        cfg.max_slowness, cfg.min_harmonic, cfg.max_harmonic = 0.3, 60, 800
         cfg.output_observables = [0] * 5 + [1] + [0] * 5
         cfg.path_green_dynamic = ""
         cfg.sampling_interval_cfs = 0.5
