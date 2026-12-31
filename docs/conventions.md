@@ -1,5 +1,7 @@
 # Scientific conventions
 
+The [mathematical derivation](derivation.md) shows how to project the earthquake stress tensor onto a fault and how tectonic stress affects the optimal orientation.
+
 ## Stress coordinates and units
 
 DynCFS stores stress in **north, east, down (NED)** order:

@@ -19,6 +19,7 @@
 - [输入文件](input-files.md)
 - [配置参数](configuration.md)
 - [分量、单位与时间](conventions.md)
+- [库仑应力的数学推导](derivation.md)
 - [命令行工具](cli.md)
 :::
 
@@ -57,6 +58,7 @@
 输入文件 <input-files>
 配置参数 <configuration>
 科学约定 <conventions>
+库仑应力的数学推导 <derivation>
 命令行工具 <cli>
 ```
 

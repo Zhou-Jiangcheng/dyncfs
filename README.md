@@ -17,6 +17,7 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a><br />
   <a href="https://zhou-jiangcheng.github.io/dyncfs/">English documentation</a> ·
   <a href="https://zhou-jiangcheng.github.io/dyncfs/zh/">中文手册</a> ·
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/derivation.html">Mathematical derivation</a> ·
   <a href="https://zhou-jiangcheng.github.io/dyncfs/changelog.html">Changelog</a>
 </p>
 

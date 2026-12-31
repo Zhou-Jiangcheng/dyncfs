@@ -19,6 +19,7 @@ Compute static and dynamic Coulomb failure stress changes.
 - [Input files](input-files.md)
 - [Configuration](configuration.md)
 - [Components, units and time](conventions.md)
+- [Deriving Coulomb stress changes](derivation.md)
 - [Command line](cli.md)
 :::
 
@@ -57,6 +58,7 @@ Three-receiver example <quickstart>
 Input files <input-files>
 Configuration <configuration>
 Conventions <conventions>
+Deriving Coulomb stress changes <derivation>
 Command line <cli>
 ```
 
