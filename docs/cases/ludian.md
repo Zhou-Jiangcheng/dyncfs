@@ -33,10 +33,11 @@ sample count. Leave memory for Python and the operating system.
 Allow several GB of disk space for the library, intermediate files and
 the exported histories.
 
-With 20 workers on the benchmark host, DynCFS and pygrnwang 4.0.0 took
-**11.3 s** for the static stage, **402.0 s** to build the dynamic library
-and **70.3 s** for dynamic synthesis. The [validation page](../validation.md)
-compares these measurements with version 3.1.1 and separate-depth runs.
+With 20 workers, DynCFS and pygrnwang 4.0.0 took **10.3 s** for the
+static stage, **364.7 s** to build a fresh dynamic library
+and **65.4 s** for dynamic synthesis. See [validation](../validation.md)
+for the full-grid checks and the earlier comparison with 3.1.1 and
+separate depths.
 
 Check `runs/ludian/run.json` for `"status": "complete"` on each requested
 stage. To resume, repeat the same commands. Completed stages are skipped.

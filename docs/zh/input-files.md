@@ -70,7 +70,14 @@ latitude, longitude, depth, strike, dip, rake
 depth_km  vp_km_per_s  vs_km_per_s  density_g_per_cm3  Qp  Qs
 ```
 
-深度单位为 km，纵、横波速度单位为 km/s，密度单位为 g/cm³，末两列为品质因子。单词形式的界面标记如 `mantle` 可以单独成行，重复深度表示间断面。保留走时和求解器所需的完整模型，用 `earth_model_layer_num` 限定预处理选取的数值行数。
+深度单位为 km，纵、横波速度单位为 km/s，密度单位为 g/cm³，末两列为品质因子。用 `earth_model_layer_num` 指定要读取的数值行数。间断面处相同深度的两行分别计数，单独成行的界面标记如 `mantle` 不计入行数。
+
+**切换到 QSSP2027 时请核对模型深度。** 走时表用完整的速度模型。波场计算使用 pygrnwang 写入 `qssp2027_model.dat` 的前若干行。如果最后一行对应的深度未到地心，QSSP2027 会将该行的介质参数一直延伸到地心。若要使用完整的球形地球模型，请在 `[input_addition]` 中修改行数，另选输出目录重新建库。
+
+| 模型文件 | QSEIS2027 算例选取的行数 | 到 6371 km 深度的全部行数 |
+|---|---:|---:|
+| `examples/wenchuan/input/model.nd` | 30（快速入门取 24） | 148 |
+| `examples/ludian/input/model.nd` | 7 | 138 |
 
 ```{literalinclude} ../../examples/wenchuan/input/model.nd
 :language: text

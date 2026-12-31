@@ -48,7 +48,9 @@ cd dyncfs
 python -m dyncfs.main --help
 ```
 
-The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) for platform details and package releases. When moving from QSEIS2025 or QSSP2020, keep the old files and [build a fresh dynamic library](https://zhou-jiangcheng.github.io/dyncfs/changelog.html).
+The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) for platform details and package releases.
+
+**Upgrading a library?** When moving from QSEIS2025 or QSSP2020, keep the original results and [build a 2027 library](https://zhou-jiangcheng.github.io/dyncfs/changelog.html) in a new directory. If you already use QSSP2027, [check the spectral revision](https://zhou-jiangcheng.github.io/dyncfs/configuration.html) before reusing spectra computed with automatic limits or adaptive truncation, or point-source waveforms at the source depth.
 
 ### First calculation
 
@@ -73,7 +75,7 @@ Open `runs/static/summary.json`. The three static ΔCFS values should be about *
 
 ## Citation
 
-Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
+Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modelling dynamic Coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, 244(3), ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
 
 See the [method and solver references](https://zhou-jiangcheng.github.io/dyncfs/references.html) for the static and dynamic Green’s functions used in your calculation.
 

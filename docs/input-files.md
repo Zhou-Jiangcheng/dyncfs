@@ -97,10 +97,20 @@ The bundled `.nd` files use:
 depth_km  vp_km_per_s  vs_km_per_s  density_g_per_cm3  Qp  Qs
 ```
 
-Single-word interface labels such as `mantle` appear in the supplied
-format. Repeated depths describe discontinuities. Preserve the full model
-needed by the chosen solver and travel-time calculation;
-`earth_model_layer_num` controls selection during preprocessing.
+Count numeric rows in `earth_model_layer_num`. Include both rows at a
+discontinuity and skip single-word interface labels such as `mantle`.
+
+**Switching to QSSP2027.** The travel-time table uses the full velocity
+profile. For wave propagation, pygrnwang writes only the selected rows
+to `qssp2027_model.dat`. If they end above the centre, QSSP2027 extends
+the last row's properties to the centre. When using the full spherical
+model, change the row count in `[input_addition]` and rebuild the library
+in a fresh output directory.
+
+| Model file | QSEIS2027 example rows | All rows through 6371 km |
+|---|---:|---:|
+| `examples/wenchuan/input/model.nd` | 30 (24 in the quickstart) | 148 |
+| `examples/ludian/input/model.nd` | 7 | 138 |
 
 ```{literalinclude} ../examples/wenchuan/input/model.nd
 :language: text

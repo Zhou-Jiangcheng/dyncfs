@@ -33,11 +33,13 @@ python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wench
 The commands above request four workers. Adjust `--processes` to available CPU and
 memory. QSEIS2027 budgets 1.4 GiB per worker when scheduling jobs. Actual
 use depends on the depth batch and sample count. Leave memory for Python
-and the operating system and several GB of disk for libraries and results. With 20 workers,
-DynCFS and pygrnwang 4.0.0 took **612.5 s** for static calculations,
-**1,957.0 s** for a fresh dynamic library and **12.0 s** for dynamic
-synthesis. See [validation](../validation.md) for the 3.1.1 and
-separate-depth comparisons.
+and the operating system and several GB of disk for libraries and results.
+
+With 20 workers, DynCFS and pygrnwang 4.0.0 took **505.2 s** for the
+static stage, **1,802.9 s** to build a fresh dynamic library
+and **11.2 s** for dynamic synthesis. The static calculation and dynamic
+library build ran concurrently. See [validation](../validation.md) for the
+full-grid checks and the earlier comparison with 3.1.1 and separate depths.
 
 Check the requested stages in `runs/wenchuan/run.json` for
 `"status": "complete"`. To resume, repeat the same commands. Completed stages are skipped.

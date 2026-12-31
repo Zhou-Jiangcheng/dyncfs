@@ -37,13 +37,15 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `tectonic_stress` | 类型 1 给六个 NED 分量，单位 MPa，类型 2 给三组方位角和俯角，单位度。模式 0 忽略此项 |
 | `mu_f`、`B_pore` | 摩擦系数和 Skempton 系数，无量纲 |
 | `source_inds`、`obs_inds` | 选用的震源面、接收面文件编号列表 |
-| `source_shapes`、`obs_shapes` | 按编号列表的顺序，为每个面给出 `[沿走向格数, 沿倾向格数]` |
+| `source_shapes`、`obs_shapes` | 分别按 `source_inds` 和 `obs_inds` 的顺序，为每个面给出 `[沿走向格数, 沿倾向格数]` |
 | `source_ref`、`obs_ref` | 几何与绘图参考点，格式为 `[纬度, 经度]`，单位度 |
-| `earth_model_layer_num` | 预处理时选取的模型数值记录数 |
+| `earth_model_layer_num` | 预处理时选取的模型数值行数，间断面两侧各计一行。详见[地球模型](input-files.md#地球模型) |
 | `use_spherical` | 动态求解器开关。`False` 用 QSEIS2027，`True` 用 QSSP2027。静态仍用 EDGRN2 和 EDCMP2 |
 | `slip_thresh` | 单位 m。正值时将滑动量小于阈值的子断层的滑动量和地震矩置零 |
 | `cut_stf` | 保留的震源时间函数采样点数。小于或等于 0 时保留完整记录 |
 | `correct_zero_freq` | 可选，默认 `False`。启用时从静态张量读取动态零频校正的目标值 |
+
+汶川算例选用一个接收面（`obs_inds = [5]`），对应 `obs_shapes = [[17,6]]`。鲁甸算例选用两个接收面（`obs_inds = [1,2]`），因此 `obs_shapes = [[21,10],[21,10]]` 分别给出两个面的网格尺寸。两个算例均设定 `time_reduction_velo = 0`，关闭 QSEIS2027 时间折合。
 
 ## 固定深度网格
 
@@ -69,7 +71,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `grn_dist_unit` | 震中距单位 `km` 或 `deg` |
 | `grn_dist_range`、`grn_delta_dist` | 上述单位下的震中距闭区间和步长 |
 
-读入时角距离换算为 km。深度区间按步长计算间隔数并四舍五入，随后等间距包含两端。EDGRN 接受 2–401 个震源深度点和 2–10,000 个距离点。静态读库使用最近节点，动态计算还要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
+读入时角距离换算为 km。对于深度范围 `[a, b]` 和步长 `h`，程序先用 `round((b - a) / h + 1)` 计算点数，再用 `linspace` 等间距取点。建议选择能整除区间长度的步长。EDGRN 接受 2–401 个震源深度点和 2–10,000 个距离点。静态读库使用最近节点，动态计算还要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
 
 程序从上述设置生成静态参数 `static_source_depth_range`、`static_source_delta_depth`、`static_dist_range`、`static_delta_dist`、`static_obs_depth_list` 和动态深度列表 `event_depth_list`、`receiver_depth_list`。改变几何参数时重新读取 INI，以便同步更新派生值。
 
@@ -100,7 +102,8 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `output_observables` | QSEIS2027 共 5 项，索引 3 启用应力。QSSP2027 共 11 项，索引 5 启用应力 |
 | `slowness_int_algorithm`、`slowness_window` | 0、`None`，控制慢度积分 |
 | `eps_estimate_wavenumber`、`source_radius_ratio` | 1e-6、0.05，控制波数截断估计和震源半径比例 |
-| `time_reduction_velo`、`wavelet_type`、`flat_earth_transform` | QSEIS2027 默认关闭折合时间，使用类型 2 子波并开启地球展平 |
+| QSEIS `time_reduction_velo` | 默认为 0，关闭时间折合。设置正速度（km/s）时，折合时间等于弧长（km）除以速度。开启地球展平时按接收点半径计算弧长 |
+| QSEIS `wavelet_type`、`flat_earth_transform` | 默认使用类型 2 子波并开启地球展平 |
 | `time_reduction`、`source_radius` | QSSP2027 起始时间 −20 s，震源半径 0 km。建库时为发震前时段延长记录和频谱时间窗 |
 | `turning_point_filter`、`turning_point_d1`、`turning_point_d2` | 0、0、0 |
 | `gravity_fc`、`gravity_harmonic`、`physical_dispersion` | 0、0、0 |
@@ -110,7 +113,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 
 ## QSSP2027 球谐截断
 
-当 `use_spherical=True` 且 `default_config=True` 时，程序自动估算慢度上限和球谐度，并启用自适应截断。若需自定义，设 `default_config=False`，在完整 INI 中修改相应条目。以下片段显式指定相同的自动设置。
+当 `use_spherical=True` 且 `default_config=True` 时，程序自动估算慢度上限和球谐度，并启用自适应截断。若需自定义，设 `default_config=False`，在完整 INI 中修改相应条目。快速入门配置省略了自定义求解器参数，若以它为起点，请先从下文示例复制完整的 `[static]` 和 `[dynamic]` 两节。以下片段显式指定相同的自动设置。
 
 ```ini
 [dynamic]
@@ -127,17 +130,17 @@ output_observables = [0,0,0,0,0,1,0,0,0,0,0]
 
 请同时更新 pygrnwang 并重新编译 QSSP2027。自动估算、自适应截断或点源与接收点同深度时，新版 pygrnwang 要求 `qssp2027.log` 包含 `QSSP2027 spectral revision 3`。读取受影响的旧库时，DynCFS 会发出警告。自动估算或自适应截断的频谱和波形需要重算。固定截断且容差为零时，可复用兼容的径向谱，重新合成点源同深度波形。新库元数据中的 `spectral_revision` 会使旧应力缓存失效。
 
-检查 `qssp2027.log` 中是否出现 `harmonic tolerance unmet`。达到计算上限时，程序即使没有满足指定容差也可能写出结果。此时应核对拐点过滤设置，必要时提高上限，复算对比后再使用这些波形。
+每批的 `qssp2027.log` 位于该批第一个接收深度的频谱目录中。例如震源深度为 10 km、该批第一个接收深度为 5 km 时，日志在 `path_output` 下的 `grn_d/qssp/GreenSpec/10.00/5.00/qssp2027.log`。日志中出现 `harmonic tolerance unmet` 表示部分频率的频谱虽已写入，但未通过截断检验。此时应核对拐点过滤设置，必要时提高上限，复算对比后再使用这些波形。
 
 批量合成前，DynCFS 会逐项核对这四个参数与 `green_lib_info.json`。没有容差记录的旧 QSSP2027 库按容差 0 处理。复用旧库时请设置建库时的三个正值，改变设置时请在独立输出目录重新建库。
 
 ## 自定义求解器
 
-使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面截取汶川配置的求解器设置，其中五项输出开关适用于 QSEIS2027。切换到 QSSP2027 时请改用上面的十一项开关和数值型慢度设置。
+使用 `default_config=False` 时保留静态和两种动态求解器所需的配置项。`layered=False` 时必须提供均匀半空间的拉梅参数 `lam` 和 `mu`，单位 Pa。`slowness_window=[0,0,0,0]` 读为 `None`。下面是汶川算例使用的 QSEIS2027 配置。切换到 QSSP2027 时，请在 `[input_addition]` 节中设 `use_spherical=True`，核对[模型行数](input-files.md#地球模型)，并改用上面的十一项输出开关和数值型慢度设置。下方的 6000 和 25000 只对 QSSP2027 生效，需要自动估算球谐度时请将二者都改为 0。
 
 ```{literalinclude} ../../examples/wenchuan/wenchuan.ini
 :language: ini
-:start-at: [static]
+:lines: 179,188,193,200-201,205,215,220,225,231,243,252,259,265,273,279,287,292,299,303,312-314,320-321,327-328,337-338,343
 ```
 
 进一步阅读[动态应力与零频校正](dynamic.md)和[并行计算与复用](parallel.md)。

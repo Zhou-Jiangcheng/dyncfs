@@ -172,10 +172,24 @@ expected = read("shear_stress2") + 0.6 * (read("normal_stress2") - 0.75 * mean)
 np.testing.assert_allclose(read("cfs"), expected, rtol=1e-10, atol=1e-7)
 ```
 
+### Reproducing the full grids
+
+The [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md) figures use
+fresh 4.0.0 calculations with the supplied INI files. We rebuilt the static
+libraries and the joint-depth QSEIS2027 libraries in empty directories.
+All 1,825,792 dynamic ΔCFS samples and all six stress components matched
+the previous joint-depth run exactly. The maximum absolute difference in
+static ΔCFS was also 0 Pa, including all 40 Wenchuan snapshots and both
+601 × 601 maps. These checks measure repeatability on the same workstation.
+
+The case pages give the new stage times with 20 workers. The two cases ran
+concurrently, and the Wenchuan static calculation overlapped its dynamic
+library build. Use the paired runs below to compare versions and depth
+grouping.
+
 ### Full-grid benchmark
 
-Both the [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md) figures
-use new 4.0.0 calculations. We compared three runs on one Linux workstation
+The original benchmark compared three runs on one Linux workstation
 with two Xeon Gold 6548Y+ processors, GNU Fortran 15.2.0, Python 3.12.16 and
 NumPy 2.3.5. Each run had 20 workers on a separate set of physical cores
 split evenly between the two sockets. The runs overlapped in time and shared

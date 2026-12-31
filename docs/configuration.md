@@ -51,9 +51,9 @@ directories. It does not comprehensively validate input geometry.
 | `tectonic_stress` | Six NED tensor entries in MPa (type 1), or six angles in degrees (type 2) |
 | `mu_f`, `B_pore` | Dimensionless friction and Skempton coefficients |
 | `source_inds`, `obs_inds` | Lists of selected CSV IDs |
-| `source_shapes`, `obs_shapes` | One `[n_strike, n_dip]` per selected plane |
+| `source_shapes`, `obs_shapes` | One `[n_strike, n_dip]` per plane, in the order of `source_inds` and `obs_inds`, respectively |
 | `source_ref`, `obs_ref` | Reference latitude/longitude in degrees for geometry and plotting |
-| `earth_model_layer_num` | Model selection count forwarded to preprocessing |
+| `earth_model_layer_num` | Number of numeric model rows to use, counting both sides of a discontinuity. See [Earth model](input-files.md#earth-model). |
 | `use_spherical` | False: QSEIS2027; True: QSSP2027 for dynamic stress |
 | `slip_thresh` | Slip threshold in m; positive values zero smaller slip/moment |
 | `cut_stf` | Number of STF samples retained; values ≤0 disable truncation |
@@ -61,6 +61,12 @@ directories. It does not comprehensively validate input geometry.
 
 Mode 1 requires `tectonic_stress_type=1`; type 2 raises `ValueError`.
 Static calculations remain EDGRN/EDCMP regardless of `use_spherical`.
+
+The Wenchuan example selects one receiver plane (`obs_inds = [5]`) and
+sets `obs_shapes = [[17,6]]`. The Ludian example selects two planes
+(`obs_inds = [1,2]`), so `obs_shapes = [[21,10],[21,10]]` lists a grid
+for each plane. Both examples disable QSEIS2027 time reduction with
+`time_reduction_velo = 0`.
 
 ## Fixed-depth observation grid
 
@@ -100,9 +106,10 @@ takes precedence over the INI value.
 | `grn_dist_range` | Closed epicentral-distance range, in the selected unit |
 | `grn_delta_dist` | Distance increment in the selected unit |
 
-Degree distances are converted to km during parsing. Depth lists use
-rounded interval counts and `linspace`. Select integral interval ratios,
-cover every source/receiver pair, and allow margin around queries.
+Degree distances are converted to km during parsing. For a depth range `[a, b]` and step `h`,
+the parser computes `round((b - a) / h + 1)` grid points and spaces them
+with `linspace`. Choose a step that divides the range exactly. Cover every
+source/receiver pair and allow a margin around queries.
 EDGRN takes 2–401 source depths and 2–10,000 distances. Start with
 a positive minimum distance in a configuration used for both workflows.
 The static reader takes the nearest library node. For dynamics, check that
@@ -153,7 +160,7 @@ With `[default_config] default_config=True`, the parser calls
 | `eps_estimate_wavenumber` | 1e-6 |
 | `source_radius_ratio` | 0.05 |
 | `slowness_window` | None |
-| `time_reduction_velo` | 0 |
+| QSEIS `time_reduction_velo` | 0 disables reduction. For a positive velocity (km/s), divide the arc length (km) by that velocity. With Earth flattening, use the arc at the receiver radius. |
 | `wavelet_type` | 2 |
 | `flat_earth_transform` | True |
 | QSSP `time_reduction` | -20 s |
@@ -176,7 +183,9 @@ that much time in the spectrum.
 
 Set `use_spherical=True` with `default_config=True` to use automatic slowness,
 degree estimates and refinement. To customize them, use `default_config=False`
-and edit the corresponding entries in the full INI. The following excerpt
+and edit the corresponding entries in the full INI. The quickstart INI
+omits the custom solver sections. If you need them, copy both
+`[static]` and `[dynamic]` from the example below before editing. The following excerpt
 selects the same automatic settings explicitly.
 
 ```ini
@@ -201,9 +210,11 @@ waveforms. For fixed bounds with zero tolerance, resynthesize same-depth
 point-source waveforms from compatible radial spectra. The library metadata
 includes `spectral_revision`, so a rebuild also invalidates cached stresses.
 
-Check `qssp2027.log` for `harmonic tolerance unmet`.
-The solver can write output at the limit even when the requested tolerance
-is unmet. Check the turning-point filter, raise the cap if necessary and
+Each batch writes `qssp2027.log` under the first receiver depth for that
+batch. For example, a 10 km source and a batch starting at 5 km produce
+`grn_d/qssp/GreenSpec/10.00/5.00/qssp2027.log` under `path_output`.
+If the log contains `harmonic tolerance unmet`, some frequencies failed
+the truncation test even though the solver wrote the spectra. Check the turning-point filter, raise the cap if necessary and
 compare a fresh run before using those traces.
 
 DynCFS checks all four settings against `green_lib_info.json` before batch
@@ -221,13 +232,16 @@ For QSEIS2027, `max_slowness=None` becomes None and
 `slowness_window=[0,0,0,0]` becomes None. Keep the stress observable enabled
 with the correct backend-specific list length.
 
-The following settings come from the Wenchuan INI. Its five-entry
-observable list selects QSEIS2027 stress. For QSSP2027, use the
-eleven-entry list and a numeric `max_slowness` as shown above.
+The Wenchuan example uses the following settings for QSEIS2027.
+To switch to QSSP2027, set `use_spherical=True` in `[input_addition]`,
+check the [model row count](input-files.md#earth-model) and use the
+eleven-entry output list and numeric `max_slowness` above. The values
+6000 and 25000 below take effect only with QSSP2027. Replace them
+with zeros for automatic degree estimates.
 
 ```{literalinclude} ../examples/wenchuan/wenchuan.ini
 :language: ini
-:start-at: [static]
+:lines: 179,188,193,200-201,205,215,220,225,231,243,252,259,265,273,279,287,292,299,303,312-314,320-321,327-328,337-338,343
 ```
 
 See [dynamic calculations](guides/dynamic.md) for zero-frequency correction

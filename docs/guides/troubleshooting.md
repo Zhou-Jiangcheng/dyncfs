@@ -27,9 +27,12 @@ result directories alone indicate only that configuration parsing ran.
 | Fixed-depth CLI does no work | The configured depth must be greater than zero |
 | Dynamic backend missing or mismatched | Check `backend` in `green_lib_info.json` against `use_spherical`. Rebuild unmarked or older libraries under a new `path_output`. See [migration](../changelog.md). |
 | QSSP2027 library provides too few samples | Rebuild in a new directory with enough time for the pre-origin segment |
+| Missing `QSSP2027 spectral revision 3` | Update pygrnwang and recompile its QSSP2027 executable. Check the [batch log](../configuration.md) to verify the active version. |
+| `harmonic tolerance unmet` | Inspect the degree limit and turning-point filter in the [spectral settings](../configuration.md). Compare signed traces after increasing the limit. |
+| Interpolation uses a coincident point-source node | Check the [depth and distance grid](dynamic.md#receivers-at-the-source-depth). Stress at a point source depends on the cutoff. |
 | Missing P onset warning | Check the travel-time table. The affected receiver skips tail and zero-frequency processing |
 | Missing static tensor during dynamics | Compute matching static results first when `correct_zero_freq=True` |
-| Correction enabled but not applied | Set a justified finite `max_slowness` and a sufficient correction window |
+| Correction enabled but not applied | Check the [slowness bound](dynamic.md#static-zero-frequency-correction), arrival times and correction window. QSSP2027 can derive the bound from its saved model. |
 | Full-tensor stress appears scaled by a million | INI uses MPa; direct Python APIs use Pa |
 | Static and dynamic amplitudes disagree | Compare local rigidity × area × slip against supplied moment, then examine STF and baseline settings |
 | Unexpectedly missing source patches | Check CSV missing values, slip threshold and STF cutoff |

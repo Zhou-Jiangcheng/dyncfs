@@ -48,7 +48,9 @@ cd dyncfs
 python -m dyncfs.main --help
 ```
 
-在 Linux 和 macOS 上，以可编辑方式安装 pygrnwang 可将 Fortran 可执行文件放在批量建库程序查找的目录中。其他平台和发行包的使用方法见[安装指南](https://zhou-jiangcheng.github.io/dyncfs/zh/installation.html)。从 QSEIS2025 或 QSSP2020 迁移时，请保留原有结果，在新目录[重建动态库](https://zhou-jiangcheng.github.io/dyncfs/zh/changes.html)。
+在 Linux 和 macOS 上，以可编辑方式安装 pygrnwang 可将 Fortran 可执行文件放在批量建库程序查找的目录中。其他平台和发行包的使用方法见[安装指南](https://zhou-jiangcheng.github.io/dyncfs/zh/installation.html)。
+
+**从 QSEIS2025 或 QSSP2020 升级时**，请保留原有结果，在新目录[使用 2027 后端重新建库](https://zhou-jiangcheng.github.io/dyncfs/zh/changes.html)。如果已经使用 QSSP2027，在复用自动估算或自适应截断的频谱、同深度点源波形前，请先[核对频谱版本](https://zhou-jiangcheng.github.io/dyncfs/zh/configuration.html)。
 
 ### 第一次计算
 
@@ -73,7 +75,7 @@ python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib 
 
 ## 引用
 
-Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
+Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modelling dynamic Coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, 244(3), ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
 
 所用静态和动态格林函数的原始文献见[方法与求解器参考文献](https://zhou-jiangcheng.github.io/dyncfs/zh/references.html)。
 

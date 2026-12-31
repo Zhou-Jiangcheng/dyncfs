@@ -27,7 +27,7 @@ python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wench
 命令中的 `--processes 4` 指定 4 个工作进程。调度 QSEIS2027 任务时，每个进程按 1.4 GiB 估算。实际内存用量取决于每批接收深度数和采样点数，
 另需保留 Python 和操作系统用量。格林函数库及结果文件需要数 GB 磁盘空间。
 
-实测使用 DynCFS 和 pygrnwang 4.0.0，设置 20 个工作进程。静态建库与计算耗时 **612.5 s**，动态建库 **1,957.0 s**，动态合成 **12.0 s**。与 3.1.1 及逐接收深度计算的比较见[结果验证](validation.md)。
+使用 DynCFS 和 pygrnwang 4.0.0，设置 20 个工作进程。静态建库与计算耗时 **505.2 s**，重新建立动态库耗时 **1,802.9 s**，动态合成耗时 **11.2 s**。静态计算和动态建库同时进行。完整网格核验结果以及此前与 3.1.1 和逐接收深度计算的对比见[结果验证](validation.md)。
 
 检查 `runs/wenchuan/run.json`，所选阶段完成时状态为 `"status": "complete"`。
 运行中断后，重复同一命令可跳过已完成的阶段。脚本会按 `run.json` 中的哈希值核对原始 INI、其他输入文件和核心源码的完整内容。

@@ -129,9 +129,15 @@ expected = read("shear_stress2") + 0.6 * (read("normal_stress2") - 0.75 * mean)
 np.testing.assert_allclose(read("cfs"), expected, rtol=1e-10, atol=1e-7)
 ```
 
+### 完整网格复算
+
+[汶川](wenchuan.md)和[鲁甸](ludian.md)的应力图均由 4.0.0 按随附的 INI 文件重新计算。两个算例分别在空目录中重建静态库和 QSEIS2027 多接收深度动态库。全部 1,825,792 个动态 ΔCFS 采样值及对应的六分量应力与上一次多深度合算结果逐值一致。静态 ΔCFS 的最大绝对差也为 0 Pa，核验范围包括汶川的 40 个准静态快照和两幅 601 × 601 网格图。这项检查反映同一工作站上结果的可重复性。
+
+算例页面列出本次使用 20 个工作进程的分阶段耗时。两个算例同时运行，汶川的静态计算与动态建库也有重叠。比较版本和接收深度分组的性能时，请使用下方的配对测试结果。
+
 ### 完整网格对照
 
-[汶川](wenchuan.md)和[鲁甸](ludian.md)的应力图均由 4.0.0 重新计算。测试使用一台双路 Xeon Gold 6548Y+ Linux 工作站，环境为 GNU Fortran 15.2.0、Python 3.12.16 和 NumPy 2.3.5。三组任务分别绑定 20 个互不重叠的物理核，每颗 CPU 各分配 10 个核。各组同时运行，共享内存带宽和磁盘。
+此前的三组对照测试使用一台双路 Xeon Gold 6548Y+ Linux 工作站，环境为 GNU Fortran 15.2.0、Python 3.12.16 和 NumPy 2.3.5。三组任务分别绑定 20 个互不重叠的物理核，每颗 CPU 各分配 10 个核。各组同时运行，共享内存带宽和磁盘。
 
 - **3.1.1** 使用 DynCFS 和 pygrnwang 3.1.1，动态后端为 QSEIS2025。
 - **4.0.0 逐深度** 使用 DynCFS 和 pygrnwang 4.0.0，调用 pygrnwang 准备 QSEIS2027 输入时设置 `receiver_depth_mode="single"`。
