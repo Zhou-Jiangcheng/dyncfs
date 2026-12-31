@@ -107,7 +107,11 @@ and project traction onto the receiver plane. For QSSP2027, the −20 s
 start adds five native samples at 4 s spacing. All 32 requested samples
 are retained after alignment.
 
-The migration test compared DynCFS 3.1.1 (`6e79fd3`) with DynCFS 4.0.0
+The results below predate the adaptive summation update in QSSP2027.
+They document the original migration test. For a new library, check
+convergence with the installed solver.
+
+The test compared DynCFS 3.1.1 (`6e79fd3`) with DynCFS 4.0.0
 using the same pygrnwang 4.0.0 installation.
 It combined two source mechanisms and evaluated six geometries at
 receiver depths of 3, 5 and 7 km, with friction 0.4 and Skempton coefficient
@@ -124,9 +128,9 @@ window, a 0.0625 Hz cutoff and a 0.3 s/km slowness limit.
 
 **Check harmonic convergence.** With `min_harmonic=60` and `max_harmonic=800`,
 the QSSP2020 and QSSP2027 ΔCFS histories differed by 52.49%. This small
-test grid checks the interface. Use the default degree settings as a
-starting point and check convergence for the distances and frequencies
-of the intended calculation.
+test grid checks the interface. Increase the harmonic limits, confirm that
+the solver actually computes higher degrees and compare the histories at
+the target distances and frequencies.
 
 ## Check the two earthquake examples
 

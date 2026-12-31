@@ -1,8 +1,8 @@
 """Extract displayed colors from the bundled PDF baselines (requires pypdf, Pillow).
 
-This recovers display colors only, never the original CSV/NPY values.
-Run with the documentation environment, then plot_case_studies.py with the
-numerical environment. Outputs remain under docs/_build/case-reruns/baseline.
+Install the optional dependencies with `python -m pip install pypdf Pillow`.
+Run this script before plot_case_studies.py to compare displayed colors.
+The output in docs/_build/case-reruns/baseline contains no original CSV/NPY data.
 """
 from collections import Counter, defaultdict
 import hashlib

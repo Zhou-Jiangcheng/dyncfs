@@ -1,7 +1,12 @@
 """Plot completed Wenchuan and Ludian runs with the original scales and sampling.
 
-If extract_case_baselines.py has been run, displayed colors are also compared
-with the repository PDFs; that comparison does not recover old CSV/NPY values.
+This script regenerates the manual figures and replaces matching PNG files
+under docs/_static/cases. It reads docs/_build/cases, the default output
+of run_case_studies.py when --output-dir is omitted. For plots of a separate
+run, follow the plotting guide and specify the path to that run.
+
+Run extract_case_baselines.py first to compare displayed colors with the
+bundled PDFs. The comparison cannot recover the original CSV/NPY values.
 """
 import argparse
 from datetime import date

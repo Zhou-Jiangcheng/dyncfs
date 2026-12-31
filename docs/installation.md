@@ -30,14 +30,20 @@ gfortran --version
 git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
 git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
 git -C pygrnwang rev-parse --short HEAD
+git -C dyncfs rev-parse --short HEAD
 python -m pip install -e ./pygrnwang
 python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-For the 2027 backends, use pygrnwang 4.0.0 (commit `adcb2c9`) or later. The [earlier reference calculation](validation.md) used `bdf4d2a`. Record the commit when comparing source installations.
+DynCFS 4.0.0 requires pygrnwang 4.0.0 or later. Save both commit IDs with
+your results when using source installations. The [validation record](validation.md)
+lists the versions used in earlier calculations.
 
-For bulk creation on Linux and macOS, use this editable installation of pygrnwang. The bulk runners look for `.bin` executables in the environment's `bin` directory. A standard backend wheel can leave those executables inside the package.
+On Linux and macOS, the QSEIS2027 and QSSP2027 builders look in the active
+environment's `bin` directory first, then in `pygrnwang/exec` inside the
+package. The static EDGRN2/EDCMP2 builders require the environment copies.
+If either is missing, use the editable installation above.
 
 ## Install a released version
 

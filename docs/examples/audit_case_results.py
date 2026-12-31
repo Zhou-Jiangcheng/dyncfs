@@ -1,4 +1,12 @@
-"""Audit completed local case results and record numerical invariants."""
+"""Check the completed Ludian and Wenchuan examples on their default grids.
+
+Run from the repository root after completing all three stages for each case.
+For the output paths in the tutorials, use
+    python docs/examples/audit_case_results.py --cases-dir runs
+
+The report is written to docs/_build/case-reruns/numerical-audit.json.
+"""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -55,8 +63,8 @@ def half_space_far_field(library):
     return {"max_abs_stress_times_r3_over_mu_r_ge_10km":float(scaled.max()),"limit":10}
 
 
-def dynamic_sample(case):
-    c=CASES/case
+def dynamic_sample(case, cases_dir):
+    c=cases_dir/case
     rows=(np.load(c/"grn_d/results_each/obs_plane_5.00.npy") if case=="ludian"
           else csv(c/"input/obs_plane5.csv"))
     folder=c/"grn_d/results_each"
@@ -79,40 +87,36 @@ def dynamic_sample(case):
     return outputs
 
 
-def compare_duplicate_native_jobs():
-    case=CASES/"wenchuan"
-    ledger=case/"library-acceleration.json"
-    if not ledger.exists():
-        return None
-    entries=json.loads(ledger.read_text())["jobs"]
-    installed={e["index"] for e in entries if e["status"]=="installed_before_primary_start"}
-    for name in ("library-acceleration-promotions.json",
-                 "library-acceleration-paused-promotions.json"):
-        promotions=case/name
-        if promotions.exists():
-            installed.update(e["index"] for e in json.loads(promotions.read_text())["jobs"]
-                             if e["status"]=="installed_before_primary_start")
-    checked=[]
-    for entry in entries:
-        if entry["status"]!="kept_isolated_primary_may_have_started" or entry["index"] in installed:
-            continue
-        sd,rd,group=entry["job"]
-        relative=Path(f"{sd:.2f}/{rd:.2f}/{group}_0")
-        main=case/"grn_d/qseis"/relative
-        other=ROOT/"docs/_build/case-reruns/extra-qseis"/relative
-        components=("szz","szr","srr","stt","szt","srt")
+def compare_qseis(case, reference):
+    """Compare the six stress files for every required Wenchuan job."""
+    selection = json.loads((case / "library_selection.json").read_text(encoding="utf-8"))
+    jobs = selection["jobs"]
+    if not jobs:
+        raise ValueError("No Wenchuan jobs to compare")
+    main = case / "grn_d/qseis"
+    if main.resolve() == reference.resolve():
+        raise ValueError("Provide an independent QSEIS library for comparison")
+    components = ("szz", "szr", "srr", "stt", "szt", "srt")
+    for sd, rd, group in jobs:
+        relative = Path(f"{sd:.2f}/{rd:.2f}/{group}_0")
         for component in components:
-            name=f"grn_{component}.bin"
-            assert sha(main/name)==sha(other/name),(relative,component)
-        checked.append(entry["index"])
-    return {"meaning":"Independent current-code duplicate runs; not the old baseline",
-            "native_jobs":len(checked),"bitwise_equal_binary_files":len(checked)*6,"job_indices":checked}
+            filename = relative / f"grn_{component}.bin"
+            if sha(main / filename) != sha(reference / filename):
+                raise ValueError(f"QSEIS stress records differ in {filename}")
+    return {"native_jobs": len(jobs), "bitwise_equal_binary_files": len(jobs) * len(components)}
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cases-dir", type=Path, default=CASES,
+                        help="Directory containing ludian/ and wenchuan/ (default: docs/_build/cases)")
+    parser.add_argument("--compare-qseis", type=Path,
+                        help="Optional second Wenchuan grn_d/qseis directory with the same grid")
+    args = parser.parse_args()
+    cases_dir = args.cases_dir.resolve()
     report={}
     for case in ("ludian","wenchuan"):
-        c=CASES/case
+        c=cases_dir/case
         run=json.loads((c/"run.json").read_text(encoding="utf-8"))
         assert all(run["stages"].get(s,{}).get("status")=="complete" for s in ("static","dynamic-library","dynamic"))
         for rel,h in {**run["input_sha256"],**run["source_sha256"]}.items():
@@ -135,9 +139,11 @@ def main():
         report[case]={"scope":"Algebraic/file checks; does not establish scientific validity or convergence",
                       "input_and_core_source_hashes":"unchanged","all_three_stages":"complete",
                       "static":static,"dynamic_shape":list(dynamic.shape),"dynamic_finite":True,
-                      "dynamic_sample_checks":dynamic_sample(case)}
-    report["independent_current_run_comparison"]=compare_duplicate_native_jobs()
+                      "dynamic_sample_checks":dynamic_sample(case, cases_dir)}
+    if args.compare_qseis:
+        report["qseis_comparison"] = compare_qseis(cases_dir / "wenchuan", args.compare_qseis)
     target=ROOT/"docs/_build/case-reruns/numerical-audit.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
 

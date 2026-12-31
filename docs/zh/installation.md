@@ -30,14 +30,15 @@ gfortran --version
 git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
 git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
 git -C pygrnwang rev-parse --short HEAD
+git -C dyncfs rev-parse --short HEAD
 python -m pip install -e ./pygrnwang
 python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-2027 后端使用 pygrnwang 4.0.0（`adcb2c9`）或更高版本。[历史参考计算](validation.md)使用的是 `bdf4d2a`。对比不同源码安装的结果时，请记录实际提交号。
+DynCFS 4.0.0 需要 pygrnwang 4.0.0 或更高版本。从源码安装时，请将两个仓库的提交号与计算结果一同保存。历史算例使用的版本见[验证记录](validation.md)。
 
-Linux 和 macOS 上批量建库时，建议按以上步骤用 `-e` 安装 pygrnwang。批量计算程序在当前环境的 `bin` 目录中查找 `.bin` 可执行文件，普通 wheel 可能只将文件放在包内。
+在 Linux 和 macOS 上，QSEIS2027 和 QSSP2027 建库时先在当前环境的 `bin` 目录查找程序，找不到时再查找包内的 `pygrnwang/exec` 目录。静态建库所用的 EDGRN2 和 EDCMP2 需要环境目录中的可执行文件。若缺少程序，请按上面的步骤用 `-e` 安装 pygrnwang。
 
 ## 安装已发布版本
 
