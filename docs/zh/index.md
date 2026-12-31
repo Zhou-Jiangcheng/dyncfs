@@ -20,6 +20,7 @@
 - [配置参数](configuration.md)
 - [分量、单位与时间](conventions.md)
 - [库仑应力的数学推导](derivation.md)
+- [附录 A　六分量应力的推导](appendix-a.md)
 - [命令行工具](cli.md)
 :::
 
@@ -59,6 +60,7 @@
 配置参数 <configuration>
 科学约定 <conventions>
 库仑应力的数学推导 <derivation>
+附录 A　六分量应力的推导 <appendix-a>
 命令行工具 <cli>
 ```
 

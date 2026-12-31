@@ -2,6 +2,8 @@
 
 How does a six-component stress history become one signed Coulomb stress change? Start with a fixed receiver, then allow the slip direction or the entire plane to respond to the stress field. The numbered equations follow the main text of [Zhou, Wang & Zhang (2026), DynCFS](https://doi.org/10.1093/gji/ggaf534). The intermediate steps and Python example use the [DynCFS coordinate and unit conventions](conventions.md).
 
+[Appendix A](appendix-a.md) derives the six stress components used below from cylindrical harmonics and evaluates their limits at zero epicentral distance.
+
 ## From a finite fault to the stress tensor
 
 In a linear elastic model, sum the stress tensors from all source patches at a common receiver and time. For patch $j$ with rigidity $G_j$, area $A_j$ and slip $D_j$, the scalar moment is $M_{0j}=G_j A_j D_j$. Static synthesis scales each dislocation response by the patch geometry and slip. For dynamic synthesis, let $\mathbf K_j(t)$ be the six stress components for a unit moment with the patch mechanism, rotated to the receiver azimuth.

@@ -20,6 +20,7 @@ Compute static and dynamic Coulomb failure stress changes.
 - [Configuration](configuration.md)
 - [Components, units and time](conventions.md)
 - [Deriving Coulomb stress changes](derivation.md)
+- [Appendix A · Deriving the six stress components](appendix-a.md)
 - [Command line](cli.md)
 :::
 
@@ -59,6 +60,7 @@ Input files <input-files>
 Configuration <configuration>
 Conventions <conventions>
 Deriving Coulomb stress changes <derivation>
+Appendix A · Deriving the six stress components <appendix-a>
 Command line <cli>
 ```
 

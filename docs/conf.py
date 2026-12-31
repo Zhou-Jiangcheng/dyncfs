@@ -42,7 +42,7 @@ html_theme_options = {
 PAGE_PAIRS = {
     name: name for name in (
         "index", "installation", "quickstart", "input-files", "configuration",
-        "conventions", "derivation", "cli", "validation", "references", "development", "genindex", "search",
+        "conventions", "derivation", "appendix-a", "cli", "validation", "references", "development", "genindex", "search",
     )
 }
 PAGE_PAIRS.update({
