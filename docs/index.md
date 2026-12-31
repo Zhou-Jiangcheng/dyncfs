@@ -6,7 +6,7 @@
 :width: 318px
 :target: https://github.com/Zhou-Jiangcheng/dyncfs
 
-Compute static and dynamic Coulomb failure stress changes on receiver faults or a fixed-depth grid.
+Compute static and dynamic Coulomb failure stress changes.
 ```
 
 ::::{grid} 1 1 2 3

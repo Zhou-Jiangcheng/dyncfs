@@ -6,7 +6,7 @@
 :width: 318px
 :target: https://github.com/Zhou-Jiangcheng/dyncfs
 
-计算接收断层或固定深度网格上的静态和动态库仑破裂应力变化（ΔCFS）
+计算静态和动态库仑破裂应力变化（ΔCFS）
 ```
 
 ::::{grid} 1 1 2 3
