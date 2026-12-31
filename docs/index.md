@@ -1,9 +1,9 @@
 # DynCFS documentation ({sub-ref}`release`)
 
-```{figure} _static/dyncfs.svg
-:alt: DynCFS
+```{figure} _static/dyncfs-logo.png
+:alt: DynCFS · Positive and negative Coulomb stress changes with a residual static offset
 :align: center
-:width: 52%
+:width: 318px
 :target: https://github.com/Zhou-Jiangcheng/dyncfs
 
 Compute static and dynamic Coulomb failure stress changes on receiver faults or a fixed-depth grid.

@@ -31,9 +31,12 @@ Choose `--processes` to fit your machine. QSEIS2027 budgets 1.4 GiB per
 worker when scheduling jobs. Actual use depends on the depth batch and
 sample count. Leave memory for Python and the operating system.
 Allow several GB of disk space for the library, intermediate files and
-the exported histories. The historical 12-worker run took about 20 s,
-12 min and 9.5 min respectively. The current library covers more
-combinations of depth and distance.
+the exported histories.
+
+With 20 workers on the benchmark host, DynCFS and pygrnwang 4.0.0 took
+**11.3 s** for the static stage, **402.0 s** to build the dynamic library
+and **70.3 s** for dynamic synthesis. The [validation page](../validation.md)
+compares these measurements with version 3.1.1 and separate-depth runs.
 
 Check `runs/ludian/run.json` for `"status": "complete"` on each requested
 stage. To resume after an interruption, repeat the same commands. Finished
@@ -81,7 +84,7 @@ plt.ylabel("Latitude (degrees N)")
 plt.show()
 ```
 
-The historical run gave a range near **0.016–25.03 MPa**
+The full 4.0.0 calculation gives **0.01643–25.03135 MPa**
 and **309 of 1,681** points at or above 0.1 MPa. Check that the grid
 is 41 × 41, includes both endpoints and uses the 5 km files. An upside-down
 map often means the first row was placed at the north edge. See
@@ -90,8 +93,8 @@ map often means the first row was placed at the north edge. See
 ## Input model
 
 The two intersecting source planes have a total scalar moment of
-2.13 × 10¹⁸ N m (Mw 6.15). The figures and historical ranges below
-come from the DynCFS 3.0.0 and pygrnwang 3.0.0 run.
+2.13 × 10¹⁸ N m (Mw 6.15). The slip and moment-rate curves below
+describe the input model.
 
 ![Ludian finite-fault model: slip on both planes and moment-rate function](../_static/cases/ludian-source.png)
 
@@ -144,8 +147,8 @@ boundary.
 
 For this geometry, the runner selects 23 source depths, two receiver
 depths and three groups of 100 distances from 0.25 to 75 km, giving
-138 depth-pair and distance-group combinations. QSEIS2027 can compute
-both receiver depths in one call. In `runs/ludian/library_selection.json`,
+138 depth-pair and distance-group combinations. QSEIS2027 computed both
+receiver depths in each of 69 calls. In `runs/ludian/library_selection.json`,
 `library_native_jobs` counts all 138 combinations. The `jobs` list and
 `required_native_jobs` cover the 112 combinations needed for interpolation. Dynamic queries closer than 0.25 km use the first
 distance node.
@@ -166,13 +169,18 @@ Black lines mark where the planes cross 5 km depth. White dots are the
 catalog events. The star is the first event, the mainshock. The panels are
 displayed with fivefold bilinear interpolation of the 41 × 41 grid.
 
-Static CFS ranges from −4.17 to 7.48 MPa. Dynamic CFS ranges from −6.82
-to 25.00 MPa over the time series, and its peak-to-peak value from
-0.016 to 25.03 MPa. Positive static CFS covers 36% of the map, and 60% of
-the 967 events inside the map fall there. Peak-to-peak dynamic CFS of at
-least 0.1 MPa covers 18% of the map and 87% of those events. The maps are
-at 5 km, whereas the median event depth is 9.7 km, so these fractions only
-describe the map-view pattern.
+In 4.0.0, static ΔCFS ranges from −4.174 to +7.483 MPa. The full dynamic
+histories range from −6.822 to +25.004 MPa. Count grid points on the
+original mesh. For event counts, interpolate each scalar field bilinearly
+at the epicenters.
+
+| Criterion | Grid points (1,681) | Events inside the map (967) |
+|---|---:|---:|
+| Static ΔCFS > 0 | 599 (35.6%) | 577 (59.7%) |
+| Peak-to-peak ΔCFS ≥ 0.1 MPa | 309 (18.4%) | 846 (87.5%) |
+
+The map depth is 5 km and the median event depth is 9.7 km. These counts
+describe the horizontal projection of the catalog.
 
 ## Check the catalog locations
 
@@ -191,5 +199,5 @@ print(np.isfinite(values).sum(), np.count_nonzero(values >= 1e5))
 ```
 
 The catalog includes the mainshock. Expect 967 events inside the map
-and about 846 at or above the threshold. Use the numerical grid for
+and 846 at or above the threshold. Use the numerical grid for
 quantitative comparisons because the colors saturate at 1 MPa.

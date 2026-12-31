@@ -33,8 +33,11 @@ python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wench
 The commands above request four workers. Adjust `--processes` to available CPU and
 memory. QSEIS2027 budgets 1.4 GiB per worker when scheduling jobs. Actual
 use depends on the depth batch and sample count. Leave memory for Python
-and the operating system and several GB of disk for libraries and results. In the historical 12-worker run the stages
-took about 7 minutes, 2 hours and 26 seconds, respectively.
+and the operating system and several GB of disk for libraries and results. With 20 workers,
+DynCFS and pygrnwang 4.0.0 took **612.5 s** for static calculations,
+**1,957.0 s** for a fresh dynamic library and **12.0 s** for dynamic
+synthesis. See [validation](../validation.md) for the 3.1.1 and
+separate-depth comparisons.
 
 Check the requested stages in `runs/wenchuan/run.json` for
 `"status": "complete"`. An interrupted run can resume with the same
@@ -86,7 +89,7 @@ plt.colorbar(label="CFS change (MPa)")
 plt.show()
 ```
 
-The historical run gave about −2.97 to +26.42 MPa and counts of **0, 0, 4, 25, 27, 31,
+The 4.0.0 run gives −2.970 to +26.417 MPa and counts of **0, 0, 4, 25, 27, 31,
 32** out of 51 cells for the supplied model. If the high-stress region
 appears at the top, check the reshape order. Each group of six rows runs
 down dip, starting at the top. If the range is a million times too large,
@@ -96,8 +99,8 @@ for additional checks.
 ## Input model
 
 The full five-plane finite-fault model has a scalar moment of
-1.04 × 10²¹ N m (Mw 7.95). The plots and historical ranges below come
-from the DynCFS 3.0.0 and pygrnwang 3.0.0 run.
+1.04 × 10²¹ N m (Mw 7.95). The slip and moment-rate curves below
+describe the input model.
 
 ![Wenchuan finite-fault model: slip on each plane and moment-rate function](../_static/cases/wenchuan-source.png)
 
@@ -134,8 +137,8 @@ The Earth model is `input/model.nd`.
 For this geometry the runner selects 12 source depths, 9 receiver depths
 and two groups of 100 distances from 2 to 400 km, preserving the original
 distance spacing. This gives 216 depth-pair and distance-group combinations.
-QSEIS2027 can compute all nine receiver depths in one call for each source
-depth and distance group. If a source and receiver
+QSEIS2027 computed all nine receiver depths in each of the 24 calls
+(one per source depth and distance group). If a source and receiver
 are closer than 2 km horizontally, the dynamic reader uses the first
 distance node. Check the near-fault grid before interpreting local extrema.
 
@@ -150,13 +153,17 @@ Each row shows one time between 16 and 28 s. The two CFS columns share the
 of plane 5 from its own input source time function. Use it to compare
 the timing of slip on plane 5 with the loading from plane 4. Only plane 4 contributes to the two CFS columns.
 
-Dynamic CFS rises faster than quasi-static CFS. On the lower half of
-plane 5 (more than 15 km down dip), dynamic CFS exceeds +1 MPa on about
-half of the cells from 22 s. Quasi-static CFS exceeds +1 MPa on at most
-16% of those cells by 28 s. In this window, slip rate on plane 5 first
-exceeds 0.1 m/s at 18 s. Final static CFS on plane 5 ranges from −5.58 to
-3.91 MPa. Dynamic CFS ranges from −2.97 to 26.42 MPa over the full time
-series.
+At 22 s, dynamic ΔCFS exceeds +1 MPa in 25 of the 51 cells more than
+15 km down dip. No quasi-static cell in that region exceeds the threshold
+at that time. The counts below use the original values before color clipping.
+
+| Time (s) | 16 | 18 | 20 | 22 | 24 | 26 | 28 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Dynamic ΔCFS > +1 MPa | 0 | 0 | 4 | 25 | 27 | 31 | 32 |
+| Quasi-static ΔCFS > +1 MPa | 0 | 0 | 0 | 0 | 2 | 4 | 8 |
+
+Among these snapshots the slip rate on plane 5 first exceeds 0.1 m/s
+at 18 s. Final static ΔCFS on plane 5 ranges from −5.577 to +3.914 MPa.
 
 ## Static CFS map at 15 km
 
@@ -174,11 +181,13 @@ series.
 All three panels use ±0.25 MPa. Stronger values are saturated. The black
 line marks where the source planes cross 15 km depth. The half-space and
 layered maps show the same pattern of positive and negative lobes. Their
-difference is concentrated next to the fault. More than 25 km from the
-nearest source patch it stays below 0.04 MPa, and beyond 100 km below
-0.015 MPa. Map CFS ranges from −768.5 to 352.5 MPa in the half-space and
-from −781.6 to 332.1 MPa in the layered model. These extremes lie within
-about 1 km of a source patch.
+difference is concentrated next to the fault. The maximum absolute difference is
+0.03862 MPa beyond 25 km and 0.01367 MPa beyond 100 km. Distances here
+are horizontal great-circle distances to the nearest of all 984 patch
+centers, using an Earth radius of 6,371 km. Map ΔCFS ranges from −768.5
+to +352.5 MPa in the half-space and from −781.7 to +332.2 MPa in the
+layered model. All four extremes are within 1.05 km of a patch center
+in horizontal projection.
 
 ## Adapt the example
 

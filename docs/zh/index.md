@@ -1,9 +1,9 @@
 # DynCFS 中文手册 ({sub-ref}`release`)
 
-```{figure} ../_static/dyncfs.svg
-:alt: DynCFS
+```{figure} ../_static/dyncfs-logo.png
+:alt: DynCFS · 库仑应力正负变化及震后静态偏移
 :align: center
-:width: 52%
+:width: 318px
 :target: https://github.com/Zhou-Jiangcheng/dyncfs
 
 计算接收断层或固定深度网格上的静态和动态库仑破裂应力变化（ΔCFS）

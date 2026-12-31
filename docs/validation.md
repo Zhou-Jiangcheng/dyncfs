@@ -130,7 +130,7 @@ of the intended calculation.
 
 ## Check the two earthquake examples
 
-| Calculation | Grid and samples | Historical result with the supplied inputs |
+| Calculation | Grid and samples | 4.0.0 result with the supplied inputs |
 |---|---|---|
 | [Wenchuan](cases/wenchuan.md) plane 5 | 102 × 1,024 at 0.5 s | At 22 s, 25 of 51 cells in the lower half exceed +1 MPa |
 | [Ludian](cases/ludian.md) at 5 km | 1,681 × 1,024 at 0.125 s | Peak-to-peak ΔCFS including zero reaches 0.1 MPa at 309 grid points |
@@ -159,17 +159,120 @@ expected = read("shear_stress2") + 0.6 * (read("normal_stress2") - 0.75 * mean)
 np.testing.assert_allclose(read("cfs"), expected, rtol=1e-10, atol=1e-7)
 ```
 
-### What changed relative to earlier runs?
+### Full-grid benchmark
 
-The case figures come from DynCFS and pygrnwang 3.0.0. Those runs
-included the static calculations, native dynamic library construction
-and full dynamic synthesis. For the following comparisons we **reused
-the archived QSEIS2025 libraries** and recomputed all 1,825,792 dynamic
-ΔCFS samples. This isolates changes in reading and synthesis. A fresh
-native build for a large case can introduce further differences.
-The first comparison tested the updated synthesis code with the older
-backend as a control. For new calculations, [install pygrnwang 4.0.0 or later](installation.md)
-and rebuild the dynamic libraries with QSEIS2027.
+Both the [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md) figures
+use new 4.0.0 calculations. We compared three runs on one Linux workstation
+with two Xeon Gold 6548Y+ processors, GNU Fortran 15.2.0, Python 3.12.16 and
+NumPy 2.3.5. Each run had 20 workers on a separate set of physical cores
+split evenly between the two sockets. The runs overlapped in time and shared
+memory bandwidth and storage.
+
+- **3.1.1** paired DynCFS and pygrnwang 3.1.1 with QSEIS2025.
+- **4.0.0, separate** used both packages at 4.0.0 and QSEIS2027 with
+  `receiver_depth_mode="single"` in the pygrnwang preparation call.
+- **4.0.0, joint** used the default QSEIS2027 depth grouping. All three runs
+  built fresh libraries. The two 4.0.0 runs differ only in depth grouping.
+  The static calculation uses EDGRN2/EDCMP2 and runs once per version.
+
+The Wenchuan dynamic grid covers plane 5 (102 receivers). The two 601 × 601
+maps at 15 km depth are static. Ludian uses all 1,681 receivers at 5 km
+depth for both static and dynamic stress. Each dynamic trace has 1,024
+samples. All comparisons use numerical outputs before interpolation for
+display or saturation of the color scale.
+
+#### Version comparison
+
+Joint calculation in 4.0.0 cut total time by **42.3% for Wenchuan**. For
+Ludian, total time increased by **5.4%**. These are single full-grid timings
+from `run.json`. Each total sums the three completed stages, excluding
+plotting, validation, job setup and a failed harness launch before Wenchuan
+synthesis. Dynamic library time includes travel-time tables, the solver,
+output conversion where needed and the library checks. Speedup is the
+reference time divided by the new time. Values below one indicate a slowdown.
+
+| Stage | Wenchuan 3.1.1 → 4.0.0 (s) | Speedup | Ludian 3.1.1 → 4.0.0 (s) | Speedup |
+|---|---:|---:|---:|---:|
+| Static library and calculation | 488.14 → 612.47 | 0.80× | 10.40 → 11.34 | 0.92× |
+| Dynamic library | 3,975.98 → 1,957.01 | 2.03× | 386.31 → 402.05 | 0.96× |
+| Dynamic synthesis | 10.83 → 11.98 | 0.90× | 62.10 → 70.25 | 0.88× |
+| **Sum of the three stages** | **4,474.95 → 2,581.46** | **1.73×** | **458.82 → 483.64** | **0.95×** |
+
+For accuracy, compare 3.1.1 with the joint 4.0.0 run. The relative L2
+difference is 100 times the norm of the difference divided by the norm of
+the reference, using every receiver and sample. This measures agreement
+between versions. It does not establish error relative to an exact solution.
+
+| Quantity | Wenchuan | Ludian |
+|---|---:|---:|
+| Maximum absolute static ΔCFS difference | 0 Pa | 0 Pa |
+| Relative L2 difference in dynamic ΔCFS | 0.003331% | 0.002874% |
+| RMS difference in dynamic ΔCFS | 267.76 Pa | 19.90 Pa |
+| Maximum absolute dynamic ΔCFS difference | 3,884.20 Pa | 1,959.36 Pa |
+| Row and time of that maximum (zero-based) | 101, 511.5 s | 838, 69.5 s |
+| Relative L2 difference in the six NED stress components | 0.005421% | 0.003423% |
+| Receivers with a different time of peak absolute ΔCFS | 0 / 102 | 2 / 1,681 |
+
+The static comparison includes all 40 Wenchuan STF cutoffs (zero selects
+the full STF) and both 15 km maps. Independently projecting the six
+dynamic stress components back onto the receiver planes reproduced ΔCFS
+within 7.5 × 10⁻⁹ Pa in both cases. All seven Wenchuan +1 MPa masks and
+the Ludian 0.1 MPa peak-to-peak mask were unchanged. The largest change
+in Ludian peak-to-peak ΔCFS was 408.85 Pa.
+
+At Ludian row 878 the peak absolute ΔCFS moved from 65.125 to 70.000 s.
+At row 980 it moved from 12.500 to 12.625 s. In the 3.1.1 traces the two
+candidate amplitudes differed by about 303 Pa and 0.25 Pa, respectively.
+Near a flat peak, compare the amplitudes as well as the sample indices.
+
+#### Effect of grouping depths in QSEIS2027
+
+Hold both packages at 4.0.0 and use separate depths as the reference.
+
+| Case | Calls, separate → joint | Build time, separate → joint (s) | Speedup | Dynamic ΔCFS L2 difference |
+|---|---:|---:|---:|---:|
+| Wenchuan, 9 depths | 216 → 24 | 3,541.04 → 1,957.01 | 1.81× | 0.002727% |
+| Ludian, 2 depths | 138 → 69 | 281.11 → 402.05 | 0.70× | 0.00000237% |
+
+For Ludian we swapped the two CPU sets and rebuilt both libraries. The
+separate and joint builds took 296.83 and 376.00 s (0.79×). Joint
+calculation used 19.6% less total CPU time, but its longest call took
+356.78 s. It combined the 4.75 and 5.25 km receivers for the 5 km source
+and the nearest distance group. Only this call was still running during
+the last 64.50 s of the solver stage. All 828 waveform files per mode
+matched that mode's first run byte for byte. With 20 workers and this
+two-depth geometry, separate calls finished sooner.
+
+Run the {download}`comparison script <examples/compare_grids.py>` from the checkout
+with two completed case directories. The first is the reference. Use
+`--dynamic-only` if the separate-depth control skipped the static stage.
+
+```bash
+python docs/examples/compare_grids.py runs/311/wenchuan runs/400/wenchuan
+python docs/examples/compare_grids.py runs/400-single/ludian runs/400/ludian --dynamic-only
+```
+
+### How much time does joint depth calculation save?
+
+These single-process tests isolate the effect of sharing a calculation across receiver depths. They use the two example Earth models and depth lists with one source at 11 km. The two-depth test uses 4.75 and 5.25 km. The nine-depth test uses 2–18 km at 2 km intervals. Each pair used four fresh libraries per mode, alternating the order. Times are medians in seconds. A speedup is the separate-depth time divided by the joint time. The full build includes input preparation and travel-time tables. The solver stage includes writing and checking the binary library.
+
+| Backend | Depths | Solver, separate → joint (s) | Speedup | Full build, separate → joint (s) | Speedup | Stress L2 difference |
+|---|---:|---:|---:|---:|---:|---:|
+| QSEIS2027 | 2 | 1.187 → 0.655 | 1.81× | 2.182 → 1.619 | 1.35× | 0.00000321% |
+| QSEIS2027 | 9 | 4.103 → 1.463 | 2.80× | 10.274 → 7.605 | 1.35× | 0.0000630% |
+| QSSP2027 | 2 | 8.403 → 4.934 | 1.70× | 9.469 → 5.967 | 1.59× | 0.00000162% |
+| QSSP2027 | 9 | 32.497 → 9.600 | 3.39× | 39.051 → 16.090 | 2.43× | 0.00000310% |
+
+- **QSEIS2027** used 15, 30 and 45 km distances, 64 samples at 0.5 s and the first 24 model rows. The control used `receiver_depth_mode="single"`.
+- **QSSP2027** used the full model, 300, 600 and 900 km distances, 37 native samples at 4 s starting at −20 s, a 252 s spectral window, 0.0625 Hz cutoff and 0.3 s/km maximum slowness. The degree settings were 6,000 and 25,000. The control set `receiver_depth_batch_size=1`. Both modes computed fresh spectra and stored 20 stress responses.
+- Both tests synthesized six stress components at azimuth 37° for a double couple with moment 3 × 10¹⁶ N m and strike, dip and rake of 30°, 45° and 90°. The last column compares all components, depths, distances and samples with the separate-depth run. These short controls do not measure full earthquake runtimes.
+
+For the nine-depth QSEIS2027 test, preparation took about 6 s in either mode. Joint calculation therefore had a larger effect on the solver stage than on total time.
+
+### Earlier synthesis comparisons
+
+The following older tests reused archived QSEIS2025 libraries for all
+1,825,792 dynamic ΔCFS samples to isolate changes in reading and synthesis.
 
 | Comparison | Wenchuan | Ludian |
 |---|---:|---:|

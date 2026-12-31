@@ -1,26 +1,44 @@
-[English Manual](https://zhou-jiangcheng.github.io/dyncfs/) · [中文手册](https://zhou-jiangcheng.github.io/dyncfs/zh/index.html)
+<p align="center">
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/"><img src="./docs/_static/dyncfs-logo.png" width="318" alt="DynCFS · Positive and negative Coulomb stress changes with a residual static offset" /></a>
+</p>
 
-# DynCFS
+<p align="center">
+  <a href="https://github.com/Zhou-Jiangcheng/dyncfs"><img alt="Code size" src="https://img.shields.io/github/languages/code-size/Zhou-Jiangcheng/dyncfs" /></a>
+  <a href="https://github.com/Zhou-Jiangcheng/dyncfs/actions/workflows/docs.yml"><img alt="Documentation" src="https://img.shields.io/github/actions/workflow/status/Zhou-Jiangcheng/dyncfs/docs.yml?label=docs" /></a>
+  <a href="https://github.com/Zhou-Jiangcheng/dyncfs/tags"><img alt="Latest tag" src="https://img.shields.io/github/v/tag/Zhou-Jiangcheng/dyncfs" /></a>
+  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/Zhou-Jiangcheng/dyncfs" /></a>
+</p>
 
-Compute static and dynamic Coulomb failure stress changes (ΔCFS) on receiver
-faults or a grid at fixed depth. DynCFS combines finite-fault slip and source
-time functions with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang)
-Green's functions. Use EDGRN2/EDCMP2 for static stress, QSEIS2027 for layered
-dynamic stress (`use_spherical=False`) or QSSP2027 for a spherical Earth
-(`use_spherical=True`).
+<h2 align="center">
+  <a href="https://github.com/Zhou-Jiangcheng/dyncfs">DynCFS</a> &mdash; Static and dynamic Coulomb stress changes<br />from finite-fault earthquake models
+</h2>
 
-Both dynamic backends compute multiple receiver depths together and write
-`float32` binary Green's functions directly. To migrate from QSEIS2025 or
-QSSP2020, keep your original results, set `path_output` to a new directory
-and rebuild the dynamic library. See the [migration guide](docs/changelog.md).
+<h4 align="center">
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/zh/">中文手册</a> &nbsp;|&nbsp;
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/">English documentation</a>
+</h4>
 
-# Installation
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./docs/changelog.md">Release notes</a>
+</p>
 
-DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+.
-To run the examples from source, start in the directory that will contain
-both repositories. Use an activated environment with a working
-`gfortran` for the backend. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html)
-for the Windows compiler and platform-specific instructions.
+<p align="center">
+  <a href="./docs/cases/ludian.md"><img src="./docs/_static/cases/ludian-rerun.png" width="84%" alt="Static and peak-to-peak dynamic Coulomb stress changes at 5 km depth for the Ludian earthquake" /></a><br />
+  <em>2014 Ludian earthquake · Static ΔCFS (left) and peak-to-peak dynamic ΔCFS (right) at 5 km depth</em>
+</p>
+
+## Features
+
+How soon does slip on one fault change the stress on another? DynCFS combines finite-fault slip histories with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang) Green’s functions to calculate Coulomb failure stress changes (ΔCFS) in pascals.
+
+- **Follow stress through time.** Compare final static loading, quasi-static snapshots and dynamic stress histories on a receiver fault, as in the [Wenchuan example](docs/cases/wenchuan.md).
+- **Map stress at a fixed depth.** Specify a receiver mechanism or use the regional stress field to find optimally oriented planes. The [Ludian example](docs/cases/ludian.md) compares peak-to-peak ΔCFS with earthquake locations.
+- **Check the projection.** Inspect all six stress components, normal and shear traction, friction and the pore pressure term using the [stress conventions](docs/conventions.md).
+- **Build and reuse Green’s functions.** EDGRN2/EDCMP2 provide the static solution. Use QSEIS2027 for a layered half-space or QSSP2027 for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly.
+
+## Quick install
+
+DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+. For the examples, activate a Python environment with Git and `gfortran` on your path. Start in the parent directory for both repositories.
 
 ```bash
 git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
@@ -31,15 +49,11 @@ cd dyncfs
 python -m dyncfs.main --help
 ```
 
-If both versions are available on your package index, you can instead run
-`python -m pip install "dyncfs>=4.0.0" "pygrnwang>=4.0.0"`. For bulk library creation on Linux
-and macOS, use the editable backend installation above. Examples require
-the DynCFS source checkout.
+The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](docs/installation.md) for platform details and package releases. When moving from QSEIS2025 or QSSP2020, keep the old files and [build a fresh dynamic library](docs/changelog.md).
 
-# First calculation
+### First calculation
 
-Run these commands from the DynCFS repository root. Choose new output
-directories for each run.
+Run from the DynCFS checkout with two unused output directories. The example places three receivers at 5 km depth, 30, 60 and 90 km east of the source.
 
 ```bash
 python docs/examples/quickstart.py --output-dir runs/static
@@ -52,35 +66,16 @@ Run the next command only after preparation creates a new `quickstart.ini`. If p
 python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-The example puts a 1 km² patch with 1 m of slip at 10 km depth. Three
-receivers at 5 km depth lie 30, 60 and 90 km east of its center. It uses
-friction 0.4 and no pore pressure correction.
+Open `runs/static/summary.json`. The three static ΔCFS values should be about **−43.84, −13.18 and −4.40 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](docs/quickstart.md) to verify the traces, then check the [input format](docs/input-files.md) and [validation results](docs/validation.md) before changing the model.
 
-| Read this file | Check |
-|---|---|
-| `runs/static/summary.json` | One row per receiver, with normal, shear and Coulomb stress in Pa |
-| `runs/static/results/static/cfs_static_plane1.csv` | Three values near −43.84, −13.18 and −4.40 Pa |
-| `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` | Three finite, nonzero traces with 256 samples each, spaced 0.5 s apart |
-| `runs/dynamic/results/dynamic/stress_ned_dynamic_plane1.csv` | 18 rows, six per receiver in NN, NE, ND, EE, ED, DD order |
+## Contact
 
-Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to check ΔCFS against shear and
-normal stress. Before using your own model, read the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html),
-[stress conventions](https://zhou-jiangcheng.github.io/dyncfs/conventions.html) and [library compatibility notes](https://zhou-jiangcheng.github.io/dyncfs/changelog.html).
-The [Wenchuan](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html) example follows one receiver fault
-through time. The [Ludian](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) example maps peak-to-peak
-ΔCFS at 5 km depth.
+[Open a GitHub issue](https://github.com/Zhou-Jiangcheng/dyncfs/issues) with the DynCFS and pygrnwang versions, operating system, backend and a minimal reproducible example.
 
-# References
+## Citation
 
-Wang, R. (1999). A simple orthonormalization method for stable and efficient computation of Green’s functions.  *Bulletin of the Seismological Society of America* ,  *89* (3), 733–741. https://doi.org/10.1785/BSSA0890030733
+Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. *Geophysical Journal International*, ggaf534. [doi:10.1093/gji/ggaf534](https://doi.org/10.1093/gji/ggaf534)
 
-Wang, R. (2003). Computation of deformation induced by earthquakes in a multi-layered elastic crust—FORTRAN programs EDGRN/EDCMP. Computers & Geosciences, 29(2), 195–207. https://doi.org/10.1016/S0098-3004(02)00111-5
+See the [method and solver references](docs/references.md) for the static and dynamic Green’s functions used in your calculation.
 
-Wang, R., & Wang, H. (2007). A fast converging and anti-aliasing algorithm for green’s functions in terms of spherical or cylindrical harmonics. Geophysical Journal International, 170(1), 239–248. https://doi.org/10.1111/j.1365-246X.2007.03385.x
-
-Wang, R., Heimann, S., Zhang, Y., Wang, H., & Dahm, T. (2017). Complete synthetic seismograms based on a spherical self-gravitating earth model with an atmosphere–ocean–mantle–core structure. Geophysical Journal International, 210(3), 1739–1764. https://doi.org/10.1093/gji/ggx259
-
-Zhou, J., Wang, R., & Zhang, Y. (2026). DynCFS: a program for modeling dynamic coulomb failure stress changes in layered elastic media. Geophysical Journal International, ggaf534. https://doi.org/10.1093/gji/ggaf534
-
-# Acknowledgment
 Thanks to Haitao Qin of Tongji University for reporting a bug.
