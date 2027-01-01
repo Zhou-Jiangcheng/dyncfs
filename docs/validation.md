@@ -59,12 +59,11 @@ print(np.max(np.abs(dyn), axis=1))
 ### DynCFS 4.0.0 results
 
 On Windows 11 with Python 3.12.13, NumPy 2.5.3 and pygrnwang 4.0.0,
-the largest absolute change in static ΔCFS from the archived 3.1.1 run
-was 1.42 × 10⁻¹⁴ Pa. The new QSEIS2027 histories have a relative L2
-difference of 0.01075% from the archived QSEIS2025 histories. Peak times
-are unchanged. Here and below the relative L2 difference is the norm of
-the difference divided by the norm of the reference, over all receivers
-and samples.
+the largest absolute difference in static ΔCFS from the 3.1.1 reference
+below was 1.42 × 10⁻¹⁴ Pa. The QSEIS2027 histories differed from the
+QSEIS2025 reference by 0.01075% in relative L2, with identical peak
+times. The relative L2 difference is the norm of the difference divided
+by the norm of the reference over all receivers and samples.
 
 | Distance (km) | Static ΔCFS (Pa) | Absolute dynamic peak (Pa) | Peak time (s) |
 |---:|---:|---:|---:|
@@ -72,10 +71,10 @@ and samples.
 | 60 | −13.17540 | 808.3623 | 21.5 |
 | 90 | −4.39766 | 833.4467 | 30.5 |
 
-### Historical reference
+### DynCFS 3.1.1 reference
 
-The earlier baseline was measured on Windows 11 with Python 3.12.12, NumPy
-1.26.4, DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `bdf4d2a`), using new
+The reference calculation used Windows 11, Python 3.12.12, NumPy 1.26.4,
+DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `bdf4d2a`), with freshly built
 EDGRN2/EDCMP2 and QSEIS2025 libraries.
 
 | Distance (km) | Static normal (Pa) | Static shear (Pa) | Static ΔCFS (Pa) | Dynamic absolute peak (Pa) |
@@ -92,18 +91,12 @@ cross-solver comparisons require separate checks.
 
 ## Verify both 2027 backends
 
-Set `DYNCFS_TEST_SOLVERS=1` before running the tests to include real builds
-in temporary directories. In PowerShell, use the following commands.
-
-```powershell
-$env:DYNCFS_TEST_SOLVERS = "1"
-python -m unittest discover -s tests -v
-```
-
-The native tests compute stress at 3 and 7 km depth for a 10 km source.
-They independently reconstruct the 5 km response from the unshifted
-traces, apply the pre-P correction, rotate the tensor into NED coordinates
-and project traction onto the receiver plane. For QSSP2027, the −20 s
+To check depth interpolation, use a 10 km source and receiver depths of
+3 and 7 km. Reconstruct the 5 km response independently from the native
+traces. Align them to the origin, subtract each node's pre-P baseline
+and average the two stress tensors with equal weights. Rotate the result
+into NED coordinates and project traction onto the receiver plane.
+For QSSP2027, the −20 s
 start adds five native samples at 4 s spacing. All 32 requested samples
 are retained after alignment.
 
@@ -114,9 +107,9 @@ stress. This verifies the tensor interpolation and ΔCFS projection
 independently of the choice of harmonic cutoff. To assess convergence,
 repeat the calculation with a higher cutoff.
 
-The results below predate the adaptive summation update in QSSP2027.
-They document the original migration test. For a new library, check
-convergence with the installed solver.
+The comparison below used fixed degree bounds before QSSP2027 introduced
+adaptive summation. Check convergence for each model and frequency band
+with the installed solver.
 
 The test compared DynCFS 3.1.1 (`6e79fd3`) with DynCFS 4.0.0
 using the same pygrnwang 4.0.0 installation.
@@ -174,22 +167,37 @@ np.testing.assert_allclose(read("cfs"), expected, rtol=1e-10, atol=1e-7)
 
 ### Reproducing the full grids
 
-The [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md) figures use
-fresh 4.0.0 calculations with the supplied INI files. We rebuilt the static
-libraries and the joint-depth QSEIS2027 libraries in empty directories.
-All 1,825,792 dynamic ΔCFS samples and all six stress components matched
-the previous joint-depth run exactly. The maximum absolute difference in
-static ΔCFS was also 0 Pa, including all 40 Wenchuan snapshots and both
-601 × 601 maps. These checks measure repeatability on the same workstation.
+To check repeatability, complete the three stages in the
+[Wenchuan tutorial](cases/wenchuan.md) in `runs/wenchuan`. From the
+repository root, repeat the calculation in a new directory and compare
+the results. Keep the same inputs, grid spacing and number of workers.
+The commands assume the tutorial defaults of 0.01° and four workers.
 
-The case pages give the new stage times with 20 workers. The two cases ran
+```bash
+python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wenchuan-repeat --processes 4 --stage all
+python docs/examples/compare_grids.py runs/wenchuan runs/wenchuan-repeat
+```
+
+The {download}`comparison script <examples/compare_grids.py>` uses the
+first directory as the reference. If both runs completed the dynamic
+library and synthesis stages but either lacks static results, append
+`--dynamic-only` to the comparison command.
+
+For [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md), two
+4.0.0 calculations on the same workstation used the supplied INI files
+and independently built static and joint-depth QSEIS2027 libraries.
+All 1,825,792 dynamic ΔCFS samples and all six stress components matched
+exactly. The maximum absolute difference in static ΔCFS was also 0 Pa,
+including all 40 Wenchuan snapshots and both 601 × 601 maps.
+
+The case pages report stage times with 20 workers. The two cases ran
 concurrently, and the Wenchuan static calculation overlapped its dynamic
 library build. Use the paired runs below to compare versions and depth
 grouping.
 
 ### Full-grid benchmark
 
-The original benchmark compared three runs on one Linux workstation
+The benchmark compared three runs on one Linux workstation
 with two Xeon Gold 6548Y+ processors, GNU Fortran 15.2.0, Python 3.12.16 and
 NumPy 2.3.5. Each run had 20 workers on a separate set of physical cores
 split evenly between the two sockets. The runs overlapped in time and shared
@@ -261,23 +269,14 @@ Hold both packages at 4.0.0 and use separate depths as the reference.
 | Wenchuan, 9 depths | 216 → 24 | 3,541.04 → 1,957.01 | 1.81× | 0.002727% |
 | Ludian, 2 depths | 138 → 69 | 281.11 → 402.05 | 0.70× | 0.00000237% |
 
-For Ludian we swapped the two CPU sets and rebuilt both libraries. The
-separate and joint builds took 296.83 and 376.00 s (0.79×). Joint
+With the CPU sets exchanged for Ludian, the separate and joint builds
+took 296.83 and 376.00 s (0.79×). Joint
 calculation used 19.6% less total CPU time, but its longest call took
 356.78 s. It combined the 4.75 and 5.25 km receivers for the 5 km source
 and the nearest distance group. Only this call was still running during
 the last 64.50 s of the solver stage. All 828 waveform files per mode
 matched that mode's first run byte for byte. With 20 workers and this
 two-depth geometry, separate calls finished sooner.
-
-Run the {download}`comparison script <examples/compare_grids.py>` from the checkout
-with two completed case directories. The first is the reference. Use
-`--dynamic-only` if the separate-depth control skipped the static stage.
-
-```bash
-python docs/examples/compare_grids.py runs/311/wenchuan runs/400/wenchuan
-python docs/examples/compare_grids.py runs/400-single/ludian runs/400/ludian --dynamic-only
-```
 
 ### How much time does joint depth calculation save?
 
@@ -296,14 +295,16 @@ These single-process tests isolate the effect of sharing a calculation across re
 
 For the nine-depth QSEIS2027 test, preparation took about 6 s in either mode. Joint calculation therefore had a larger effect on the solver stage than on total time.
 
-### Earlier synthesis comparisons
+### Isolating changes in QSEIS2025 synthesis
 
-The following older tests reused archived QSEIS2025 libraries for all
-1,825,792 dynamic ΔCFS samples to isolate changes in reading and synthesis.
+Reusing the same QSEIS2025 libraries for all 1,825,792 dynamic ΔCFS
+samples isolates the effect of changes in reading and synthesis. The
+first comparison includes the change from a shared pre-P window to a
+separate baseline window for each interpolation node.
 
 | Comparison | Wenchuan | Ludian |
 |---|---:|---:|
-| Maximum absolute ΔCFS difference between DynCFS 3.0.2 and the updated synthesis code, with pygrnwang 3.0.2 | 13,926.66 Pa | 1,786.05 Pa |
+| Maximum absolute ΔCFS difference between DynCFS 3.0.2 and synthesis with per-node baseline correction, with pygrnwang 3.0.2 | 13,926.66 Pa | 1,786.05 Pa |
 | Relative L2 difference for that change | 0.0391% | 0.0283% |
 | Maximum absolute ΔCFS difference from updating pygrnwang 3.0.2 to revision `bdf4d2a`, with DynCFS 3.1.1 | 1.199 Pa | 0.723 Pa |
 | Largest change in a single NED stress component for the pygrnwang update | 2.218 Pa | 3.020 Pa |

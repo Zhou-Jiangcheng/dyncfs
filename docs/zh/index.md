@@ -39,7 +39,7 @@
 - [Python 接口](api.md)
 - [结果验证](validation.md)
 - [版本变化与旧库](changes.md)
-- [开发与测试](development.md)
+- [检查运行环境](development.md)
 - [参考文献](references.md)
 - [GitHub 源码](https://github.com/Zhou-Jiangcheng/dyncfs)
 :::
@@ -82,6 +82,6 @@
 Python 接口 <api>
 结果验证 <validation>
 版本变化与旧库 <changes>
-开发与测试 <development>
+检查运行环境 <development>
 参考文献 <references>
 ```

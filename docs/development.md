@@ -17,15 +17,17 @@ for package in (dyncfs, pygrnwang):
 
 If the paths point to another environment or an older checkout, activate the intended environment, change out of the old checkout and repeat the check. Use `python -m pip check` to find incompatible package requirements.
 
-## Separate Python errors from solver errors
+## Check the static solvers
 
-From the DynCFS repository root, run the regression tests and a small native calculation.
+From the DynCFS repository root, run the [three-receiver example](quickstart.md)
+in a new directory. The script uses the DynCFS source in that checkout.
 
 ```bash
-python -m unittest discover -s tests -v
 python docs/examples/quickstart.py --output-dir runs/check-static
 ```
 
-The tests should end in `OK`. For the calculation, check `runs/check-static/summary.json` and the three ΔCFS values in the [quickstart](quickstart.md). Use a new directory to repeat the check.
+Open `runs/check-static/summary.json`. The third column of
+`normal_shear_cfs_pa` gives static ΔCFS. At 30, 60 and 90 km the values
+should be about −43.84, −13.18 and −4.40 Pa, respectively.
 
 If imports work but the library is incomplete, keep the failed job's input and solver output. Check the path, available memory, model layers and grid bounds before retrying. Include the two package versions, the command, the failing stage and the first solver error in an [issue](https://github.com/Zhou-Jiangcheng/dyncfs/issues). Remove private paths and data before sharing.

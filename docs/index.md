@@ -39,7 +39,7 @@ Compute static and dynamic Coulomb failure stress changes.
 - [Python API](api/index.md)
 - [Validation](validation.md)
 - [Release notes and migration](changelog.md)
-- [Development](development.md)
+- [Check your environment](development.md)
 - [References](references.md)
 - [Source on GitHub](https://github.com/Zhou-Jiangcheng/dyncfs)
 :::
@@ -82,6 +82,6 @@ Ludian earthquake <cases/ludian>
 Python API <api/index>
 Validation <validation>
 Release notes <changelog>
-Development <development>
+Check your environment <development>
 References <references>
 ```

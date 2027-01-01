@@ -18,11 +18,13 @@ DynCFS 与 pygrnwang 使用同一套 Read the Docs 主题、Sphinx Design 首页
 
 ```bash
 python -m pip install -r docs/requirements.txt
-python docs/api/check_coverage.py
 python -m sphinx -b html -W --keep-going -d docs/_build/doctrees/en docs docs/_build/html
 python -m sphinx -b html -W --keep-going -d docs/_build/doctrees/zh docs/zh docs/_build/html/zh
-python docs/check_manuals.py docs/_build/html
-python -m http.server 8000 --directory docs/_build/html
+python -m http.server 8000 --bind 127.0.0.1 --directory docs/_build/html
 ```
 
-[English preview](http://localhost:8000/) · [中文预览](http://localhost:8000/zh/)
+Once the server starts, open `http://127.0.0.1:8000/` for English or
+`http://127.0.0.1:8000/zh/` for Chinese. Press Ctrl+C to stop the server.
+
+启动本地服务器后，在浏览器中打开 `http://127.0.0.1:8000/` 阅读英文手册，
+或打开 `http://127.0.0.1:8000/zh/` 阅读中文手册。按 Ctrl+C 停止服务。
