@@ -5,7 +5,7 @@ the data you already have.
 
 | Starting point | What to call | What to check |
 |---|---|---|
-| INI and CSV files | [Read a configuration](configuration.md) | Model path, receiver count, time step and output root |
+| INI and CSV files | [Read an INI file](configuration.md) | Model path, receiver count, time step and output root |
 | Finite fault and receiver geometry | [Static stress](static.md) or [dynamic stress](dynamic.md) | Tensor shape, stress units and receiver order |
 | A stress tensor from another calculation | [Resolve stress on a receiver](science.md) | Sign of shear, normal and slip vectors |
 | USGS rupture model | [Convert source files](inputs.md) | Segment dimensions and moment integrals |

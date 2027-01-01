@@ -60,6 +60,8 @@ html.writer-html5 .rst-content dl.field-list { grid-template-columns: max-conten
   .manual-languages [aria-current] { display: none; }
   .manual-languages > a:last-child { border: 0; padding: 0; }
   .rst-content h1 { font-size: 1.55rem; }
+  #python-api table :is(th, td) { padding: .5rem .375rem; vertical-align: top; }
+  #python-api table :is(p, a) { overflow-wrap: normal; hyphens: auto; }
   /* Leave room for the descriptions beside long function names. */
   .rst-content table:has(code.xref) th:first-child { width: 43%; }
   .rst-content table:has(code.xref) :is(th, td) {
