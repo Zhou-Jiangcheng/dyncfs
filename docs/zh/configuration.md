@@ -40,7 +40,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `source_shapes`、`obs_shapes` | 分别按 `source_inds` 和 `obs_inds` 的顺序，为每个面给出 `[沿走向格数, 沿倾向格数]` |
 | `source_ref`、`obs_ref` | 几何与绘图参考点，格式为 `[纬度, 经度]`，单位度 |
 | `earth_model_layer_num` | 预处理时选取的模型数值行数，间断面两侧各计一行。详见[地球模型](input-files.md#地球模型) |
-| `use_spherical` | 动态求解器开关。`False` 用 QSEIS2027，`True` 用 QSSP2027。静态仍用 EDGRN2 和 EDCMP2 |
+| `use_spherical` | 动态求解器开关。`False` 用 QSEIS2027，`True` 用 QSSP2027。静态后端由 `[static] backend` 选择 |
 | `slip_thresh` | 单位 m。正值时将滑动量小于阈值的子断层的滑动量和地震矩置零 |
 | `cut_stf` | 保留的震源时间函数采样点数。小于或等于 0 时保留完整记录 |
 | `correct_zero_freq` | 可选，默认 `False`。启用时从静态张量读取动态零频校正的目标值 |
@@ -71,9 +71,19 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `grn_dist_unit` | 震中距单位 `km` 或 `deg` |
 | `grn_dist_range`、`grn_delta_dist` | 上述单位下的震中距闭区间和步长 |
 
-读入时角距离换算为 km。对于深度范围 `[a, b]` 和步长 `h`，程序先用 `round((b - a) / h + 1)` 计算点数，再用 `linspace` 等间距取点。建议选择能整除区间长度的步长。EDGRN 接受 2–401 个震源深度点和 2–10,000 个距离点。静态读库使用最近节点，动态计算还要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
+读入时角距离换算为 km。对于深度范围 `[a, b]` 和步长 `h`，程序先用 `round((b - a) / h + 1)` 计算点数，再用 `linspace` 等间距取点。建议选择能整除区间长度的步长。EDGRN 接受 2–401 个震源深度点和 2–10,000 个距离点。EDGRN2/EDCMP2 使用最近节点。EDSTAT2027 需覆盖每个积分单元中心的源深、距离及参与插值的接收深度。动态计算也要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
 
 程序从上述设置生成静态参数 `static_source_depth_range`、`static_source_delta_depth`、`static_dist_range`、`static_delta_dist`、`static_obs_depth_list` 和动态深度列表 `event_depth_list`、`receiver_depth_list`。改变几何参数时重新读取 INI，以便同步更新派生值。
+
+## 静态震源积分
+
+| `[static]` 可选参数 | 默认值 | 含义 |
+| --- | --- | --- |
+| `backend` | `edgrn_edcmp` | 选择 `edstat2027` 后，每个接收深度使用六张单位响应表合成有限断层应力。 |
+| `n_strike` | 1 | 每块子断层沿走向的积分单元数，取正整数。 |
+| `n_dip` | 1 | 每块子断层沿下倾方向的积分单元数，取正整数。 |
+
+即使 `default_config=True`，以上参数也生效。任一单元数大于 1 时须设 `backend = edstat2027`。两个方向均取 1 时，在子断层中心求值。每套 EDSTAT2027 表可含 2–402 个震源深度和 2–10,000 个距离。若只指定一个震源深度或距离，程序会在相应方向向深处或远处补一个步长的节点。单元数决定断层积分的分辨率，与格林函数的采样间距分别设置。用法见 [EDSTAT2027 三接收点算例](static.md)。
 
 ## 采样和并行
 
@@ -91,7 +101,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 
 ## 求解器默认值
 
-`[default_config] default_config=True` 时，程序单独读取接收深度分批参数，其他求解参数采用默认值。下表列出常用默认值。实际计算应针对目标频带和距离检查收敛性。
+`[default_config] default_config=True` 时，程序单独读取静态后端、断层单元数和动态接收深度分批参数，其他求解参数采用默认值。下表列出常用默认值。实际计算应针对目标频带和距离检查收敛性。
 
 | 参数 | 默认值及作用 |
 |---|---|

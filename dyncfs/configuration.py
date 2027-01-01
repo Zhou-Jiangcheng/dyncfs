@@ -68,7 +68,10 @@ class CfsConfig(object):
         self.path_output_results_static: str = None  # type: ignore
         self.path_output_results_dynamic: str = None  # type: ignore
 
-        # edgrn2
+        # Existing INIs use the two-stage dislocation library.
+        self.static_backend = "edgrn_edcmp"
+        self.static_n_strike = 1
+        self.static_n_dip = 1
         self.static_source_depth_range: Union[list[float], np.ndarray] = None  # type: ignore
         self.static_source_delta_depth: float = None  # type: ignore
         self.static_dist_range: Union[list[float], np.ndarray] = None  # type: ignore
@@ -295,7 +298,18 @@ class CfsConfig(object):
                 + 1
             ),
         ).tolist()
-        # edgrn2
+        # Select the static workflow independently of the numerical defaults.
+        self.static_backend = config.get(
+            "static", "backend", fallback="edgrn_edcmp"
+        ).strip().lower()
+        if self.static_backend not in ("edgrn_edcmp", "edstat2027"):
+            raise ValueError("[static] backend must be edgrn_edcmp or edstat2027")
+        self.static_n_strike = config.getint("static", "n_strike", fallback=1)
+        self.static_n_dip = config.getint("static", "n_dip", fallback=1)
+        if min(self.static_n_strike, self.static_n_dip) < 1:
+            raise ValueError("[static] n_strike and n_dip must be positive")
+        if self.static_backend != "edstat2027" and max(self.static_n_strike, self.static_n_dip) > 1:
+            raise ValueError("[static] patch subdivision requires backend = edstat2027")
         self.static_source_depth_range = self.grn_source_depth_range
         self.static_source_delta_depth = self.grn_delta_source_depth
         self.static_dist_range = self.grn_dist_range

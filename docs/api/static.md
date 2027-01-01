@@ -50,7 +50,7 @@ Each function takes a populated `CfsConfig`, writes its files and returns
 library](../guides/static.md) already exists.
 
 ```{py:function} dyncfs.cfs_static.create_static_lib(config)
-Prepare and run EDGRN2/EDCMP2 and convert the static stress library. Uses configuration model, geometry, material, process and reuse settings. Requires native backend executables.
+Build the selected static library using the model and grids in the INI. EDSTAT2027 produces six unit-response tables per receiver depth. The default EDGRN2/EDCMP2 workflow produces a five-mechanism stress library. Each workflow requires the corresponding native executable(s). See [static synthesis](../guides/static.md).
 ```
 
 ```{py:function} dyncfs.cfs_static.compute_static_cfs(config)

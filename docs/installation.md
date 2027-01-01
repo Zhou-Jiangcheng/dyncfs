@@ -40,10 +40,14 @@ DynCFS 4.0.0 requires pygrnwang 4.0.0 or later. Save both commit IDs with
 your results when using source installations. The [validation record](validation.md)
 lists the versions used in earlier calculations.
 
-On Linux and macOS, the QSEIS2027 and QSSP2027 builders look in the active
-environment's `bin` directory first, then in `pygrnwang/exec` inside the
-package. The static EDGRN2/EDCMP2 builders require the environment copies.
-If either is missing, use the editable installation above.
+On Linux and macOS, the QSEIS2027, QSSP2027, EDGRN2 and EDCMP2 builders look in the active environment's `bin` directory first, then in `pygrnwang/exec` inside the package. [EDSTAT2027](guides/static.md) uses the package executable. To check that your installation includes the finite-fault interface and the static solver, run
+
+```bash
+python -c "from pygrnwang.finite_fault import synthesize_finite_fault; from pygrnwang.edstat2027 import run_edstat2027"
+python -c "from pathlib import Path; import pygrnwang; print(list((Path(pygrnwang.__file__).parent / 'exec').glob('edstat2027.*')))"
+```
+
+If an import fails or the file list is empty, rebuild pygrnwang from a source checkout that includes EDSTAT2027.
 
 ## Install a released version
 

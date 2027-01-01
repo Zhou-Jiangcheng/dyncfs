@@ -60,7 +60,7 @@ directories. It does not comprehensively validate input geometry.
 | `correct_zero_freq` | Optional boolean, default False; use static tensors for dynamic correction |
 
 Mode 1 requires `tectonic_stress_type=1`; type 2 raises `ValueError`.
-Static calculations remain EDGRN/EDCMP regardless of `use_spherical`.
+`use_spherical` selects the dynamic solver only. Choose the static solver in `[static]`.
 
 The Wenchuan example selects one receiver plane (`obs_inds = [5]`) and
 sets `obs_shapes = [[17,6]]`. The Ludian example selects two planes
@@ -112,7 +112,7 @@ with `linspace`. Choose a step that divides the range exactly. Cover every
 source/receiver pair and allow a margin around queries.
 EDGRN takes 2–401 source depths and 2–10,000 distances. Start with
 a positive minimum distance in a configuration used for both workflows.
-The static reader takes the nearest library node. For dynamics, check that
+The EDGRN2/EDCMP2 reader takes the nearest library node. For EDSTAT2027, include the source depths and ranges of the individual cell centers and both receiver depths used in interpolation. For dynamics, check that
 the neighboring depths and distance bins are all available.
 
 Derived static attributes include `static_source_depth_range`,
@@ -121,6 +121,16 @@ and `static_obs_depth_list`. Dynamic attributes include
 `event_depth_list` and `receiver_depth_list`. Changing a general field
 after parsing does not automatically recompute all derived attributes;
 edit the INI and read it again when changing library geometry.
+
+## Static source integration
+
+| Optional `[static]` key | Default | Meaning |
+| --- | --- | --- |
+| `backend` | `edgrn_edcmp` | Select `edstat2027` for finite-patch integration with six unit-response tables per receiver depth. |
+| `n_strike` | 1 | Positive number of cells along strike in each source patch. |
+| `n_dip` | 1 | Positive number of cells down dip in each source patch. |
+
+These keys apply even with `default_config=True`. Counts greater than one require `backend = edstat2027`. They control source quadrature independently of the Green-function grid. One cell evaluates the patch at its center. Each EDSTAT2027 table has 2–402 source depths and 2–10,000 distances. A single requested source depth or range adds a second node one step deeper or farther. To refine, see the [three-receiver EDSTAT2027 example](guides/static.md).
 
 ## Sampling and parallelism
 
@@ -146,7 +156,7 @@ The time window is `(sampling_num-1)*sampling_interval_cfs`.
 ## Solver defaults
 
 With `[default_config] default_config=True`, the parser calls
-`set_default()` and uses the following solver settings. The optional depth batch size is read separately.
+`set_default()` and uses the following solver settings. The parser reads the static backend, cell counts and dynamic depth batch size separately.
 
 | Setting | Default |
 |---|---|
@@ -227,7 +237,7 @@ settings, rebuild the library in a separate output directory.
 With `default_config=False`, provide settings for both dynamic backends and the static solver as in the bundled INI. The receiver depth batch size remains optional.
 
 For static `layered=False`, supply Lamé parameters `lam` and `mu` in Pa.
-The library wrapper still prepares and invokes EDGRN before EDCMP.
+The default workflow still invokes EDGRN before EDCMP. EDSTAT2027 builds its FULL tables for a uniform elastic model.
 For QSEIS2027, `max_slowness=None` becomes None and
 `slowness_window=[0,0,0,0]` becomes None. Keep the stress observable enabled
 with the correct backend-specific list length.

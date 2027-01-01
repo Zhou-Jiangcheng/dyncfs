@@ -2,7 +2,7 @@
 
 ## 4.0.0
 
-请先[安装 pygrnwang 4.0.0 或更高版本](installation.md)。静态计算沿用 EDGRN2/EDCMP2。动态计算保留原有的 `use_spherical` 设置，在新目录中重建格林函数库。
+请先[安装 pygrnwang 4.0.0 或更高版本](installation.md)。新增的 [EDSTAT2027 静态计算](static.md)与 pygrnwang 中的 QSEIS2027 和 QSSP2027 读取器共用有限断层的几何定义。切换静态后端时需重新建库。原有配置仍使用 EDGRN2/EDCMP2。动态计算保留原有的 `use_spherical` 设置，在新目录中重建格林函数库。
 
 | `use_spherical` | 求解器 | 建库目录 | `green_lib_info.json` 中的 `backend` |
 |---|---|---|---|

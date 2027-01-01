@@ -12,7 +12,7 @@ python -m dyncfs.main --help
 For DynCFS 4.0.0 use pygrnwang 4.0.0 or later. If the module and CLI
 appear to use different installations, inspect the paths printed above
 and use `python -m dyncfs.main` from the intended environment. Check
-`green_lib_info.json` in `grn_s/`, `grn_d/qseis/` or `grn_d/qssp/`.
+`green_lib_info.json` in `grn_s/` for EDGRN2/EDCMP2 or in `grn_d/qseis/` or `grn_d/qssp/` for dynamic calculations. For [EDSTAT2027](static.md), verify `edstat2027.json`, `dyncfs.json` and the six NumPy tables in each `grn_s/edstat2027/<depth>/` folder. A source-depth error after subdivision can indicate that an upper or lower cell falls outside the original grid.
 Look in solver working directories for `.failed` or `.finished` logs
 before examining [receiver files](outputs.md). Empty
 result directories alone indicate only that configuration parsing ran.

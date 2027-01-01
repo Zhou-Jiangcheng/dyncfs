@@ -28,7 +28,7 @@ For relative paths, use the directory they were written against.
 
 | Flag | Action |
 |---|---|
-| `--create-static-lib` | Build EDGRN2/EDCMP2 stress library |
+| `--create-static-lib` | Build the [static library](guides/static.md) selected by `[static] backend` |
 | `--compute-static-cfs` | Static results on observation faults |
 | `--compute-static-cfs-fix-depth` | Static results on the depth grid |
 | `--run-static` | Build library, compute faults, then enabled depth grid |

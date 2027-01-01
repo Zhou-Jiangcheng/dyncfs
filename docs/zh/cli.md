@@ -21,7 +21,7 @@ dyncfs --config runs/cli/quickstart.ini --create-static-lib --compute-static-cfs
 
 | 参数 | 作用 |
 |---|---|
-| `--create-static-lib` | 用 EDGRN2 和 EDCMP2 建立静态应力库 |
+| `--create-static-lib` | 按 `[static] backend` 的设置建立[静态库](static.md) |
 | `--compute-static-cfs` | 计算接收断层上的静态应力 |
 | `--compute-static-cfs-fix-depth` | 计算固定深度网格上的静态应力 |
 | `--run-static` | 建静态库，计算接收断层和启用的固定深度网格 |

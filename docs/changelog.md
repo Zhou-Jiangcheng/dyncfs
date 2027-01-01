@@ -2,7 +2,7 @@
 
 ## 4.0.0
 
-Install [pygrnwang 4.0.0 or later](installation.md). Static calculations still use EDGRN2/EDCMP2. For dynamic calculations, keep the existing `use_spherical` setting and rebuild the library in a new output directory.
+Install [pygrnwang 4.0.0 or later](installation.md). The [EDSTAT2027 option](guides/static.md) uses the same finite-fault source geometry as the QSEIS2027 and QSSP2027 readers in pygrnwang. Use a new static library when switching backends. Existing INI files continue to use EDGRN2/EDCMP2. For dynamic calculations, keep the existing `use_spherical` setting and rebuild the library in a new output directory.
 
 | `use_spherical` | Solver | Library directory | `backend` in `green_lib_info.json` |
 |---|---|---|---|

@@ -108,7 +108,7 @@ print(shapes, source.shape)
 
 | 接口 | 用途与检查方法 |
 |---|---|
-| {py:obj}`create_static_lib <dyncfs.cfs_static.create_static_lib>` | 调用 EDGRN2/EDCMP2，生成 `grn_s/` 下的静态库。 |
+| {py:obj}`create_static_lib <dyncfs.cfs_static.create_static_lib>` | 在 `grn_s/` 中建立[静态库](static.md)。EDSTAT2027 按接收深度生成六张单位响应表，默认的 EDGRN2/EDCMP2 流程生成五基元应力库。 |
 | {py:obj}`compute_static_cfs <dyncfs.cfs_static.compute_static_cfs>` | 计算选中的接收面。`results/static/stress_tensor_plane1.npy` 为 `(N, 6)`，固定机制的 `cfs_static_plane1.csv` 为 N 行一列。 |
 | {py:obj}`compute_static_cfs_fix_depth <dyncfs.cfs_static.compute_static_cfs_fix_depth>` | 计算定深网格。深度用 km，范围、步长和接收机制用度。经度索引变化最快，指定 `receiver_mechanism` 可固定所用节面。 |
 | {py:obj}`run_all_static <dyncfs.cfs_static.run_all_static>` | 建库并计算接收面，若已启用定深计算则继续计算网格。已有适用的库时可直接调用对应计算函数。 |

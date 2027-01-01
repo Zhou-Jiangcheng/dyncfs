@@ -38,6 +38,12 @@ from .utils import (
 
 def create_static_lib(config: CfsConfig):
     s = datetime.datetime.now()
+    if config.static_backend == "edstat2027":
+        from ._edstat import create_library
+
+        create_library(config)
+        print("run time:", datetime.datetime.now() - s)
+        return
     pre_process_edgrn2(
         processes_num=config.processes_num,
         path_green=config.path_green_static,
@@ -328,6 +334,65 @@ def save_csv_file(path_output_results, data, name, ind_obs):
     )
 
 
+def _edcmp_stress_enu(config, source_array, obs_plane):
+    M = len(source_array)
+    N = len(obs_plane)
+
+    # Vectorized: repeat each source across N obs points, tile obs across M sources
+    event_depth_km_arr = np.repeat(source_array[:, 2], N)  # (M*N,)
+    receiver_depth_km_arr = np.tile(obs_plane[:, 2], M)  # (M*N,)
+    focal_mechanism_arr = np.repeat(source_array[:, 3:6], N, axis=0)  # (M*N, 3)
+    area_km_sq_arr = np.repeat(source_array[:, 6] * source_array[:, 7], N)  # (M*N,)
+    slip_m_arr = np.repeat(source_array[:, 8], N)  # (M*N,)
+
+    dist_km_arr, az_deg_arr = pairwise_spherical_dist_azimuth_km(
+        src_lat=source_array[:, 0],
+        src_lon=source_array[:, 1],
+        obs_lat=obs_plane[:, 0],
+        obs_lon=obs_plane[:, 1],
+    )
+
+    st_mn_bulk = seek_edcmp2_bulk(
+        path_green=config.path_green_static,
+        event_depth_km_arr=event_depth_km_arr,
+        receiver_depth_km_arr=receiver_depth_km_arr,
+        az_deg_arr=az_deg_arr,
+        dist_km_arr=dist_km_arr,
+        focal_mechanism_arr=focal_mechanism_arr,
+        rotate=True,
+        check_convert_pure_dp=False,
+        output_type="stress",
+        times_mu=True,
+        area_km_sq_arr=area_km_sq_arr,
+        slip_m_arr=slip_m_arr,
+        model_name=os.path.join(config.path_green_static, "noQ.nd"),
+        green_info=None,
+    )
+
+    # st_mn_bulk shape: (M*N, 6); sum over M sources to get per-obs stress → (N, 6)
+    return st_mn_bulk.reshape(M, N, 6).sum(axis=0)
+
+
+def _static_stress_ned(config, source_array, obs_plane):
+    """Compute both receiver layouts using identical axes and stress signs."""
+    if config.static_backend == "edstat2027":
+        from ._edstat import stress_enu
+
+        stress_tensor_array_enz = stress_enu(config, source_array, obs_plane[:, :3])
+    else:
+        stress_tensor_array_enz = _edcmp_stress_enu(config, source_array, obs_plane)
+    stress_tensor_array = np.zeros_like(stress_tensor_array_enz)
+    # ee en ez nn nz zz
+    # nn ne nd ee ed dd
+    stress_tensor_array[:, 0] = stress_tensor_array_enz[:, 3]
+    stress_tensor_array[:, 1] = stress_tensor_array_enz[:, 1]
+    stress_tensor_array[:, 2] = -stress_tensor_array_enz[:, 4]
+    stress_tensor_array[:, 3] = stress_tensor_array_enz[:, 0]
+    stress_tensor_array[:, 4] = -stress_tensor_array_enz[:, 2]
+    stress_tensor_array[:, 5] = stress_tensor_array_enz[:, 5]
+    return stress_tensor_array
+
+
 def compute_static_cfs(config: CfsConfig):
     s = datetime.datetime.now()
 
@@ -347,52 +412,8 @@ def compute_static_cfs(config: CfsConfig):
             index_col=False,
             header=None,
         ).to_numpy()
-        M = len(source_array)
         N = len(obs_plane)
-
-        # Vectorized: repeat each source across N obs points, tile obs across M sources
-        event_depth_km_arr = np.repeat(source_array[:, 2], N)  # (M*N,)
-        receiver_depth_km_arr = np.tile(obs_plane[:, 2], M)  # (M*N,)
-        focal_mechanism_arr = np.repeat(source_array[:, 3:6], N, axis=0)  # (M*N, 3)
-        area_km_sq_arr = np.repeat(source_array[:, 6] * source_array[:, 7], N)  # (M*N,)
-        slip_m_arr = np.repeat(source_array[:, 8], N)  # (M*N,)
-
-        dist_km_arr, az_deg_arr = pairwise_spherical_dist_azimuth_km(
-            src_lat=source_array[:, 0],
-            src_lon=source_array[:, 1],
-            obs_lat=obs_plane[:, 0],
-            obs_lon=obs_plane[:, 1],
-        )
-
-        st_mn_bulk = seek_edcmp2_bulk(
-            path_green=config.path_green_static,
-            event_depth_km_arr=event_depth_km_arr,
-            receiver_depth_km_arr=receiver_depth_km_arr,
-            az_deg_arr=az_deg_arr,
-            dist_km_arr=dist_km_arr,
-            focal_mechanism_arr=focal_mechanism_arr,
-            rotate=True,
-            check_convert_pure_dp=False,
-            output_type="stress",
-            times_mu=True,
-            area_km_sq_arr=area_km_sq_arr,
-            slip_m_arr=slip_m_arr,
-            model_name=os.path.join(config.path_green_static, "noQ.nd"),
-            green_info=None,
-        )
-
-        # st_mn_bulk shape: (M*N, 6); sum over M sources to get per-obs stress → (N, 6)
-        stress_tensor_array_enz = st_mn_bulk.reshape(M, N, 6).sum(axis=0)
-
-        stress_tensor_array = np.zeros_like(stress_tensor_array_enz)
-        # ee en ez nn nz zz
-        # nn ne nd ee ed dd
-        stress_tensor_array[:, 0] = stress_tensor_array_enz[:, 3]
-        stress_tensor_array[:, 1] = stress_tensor_array_enz[:, 1]
-        stress_tensor_array[:, 2] = -stress_tensor_array_enz[:, 4]
-        stress_tensor_array[:, 3] = stress_tensor_array_enz[:, 0]
-        stress_tensor_array[:, 4] = -stress_tensor_array_enz[:, 2]
-        stress_tensor_array[:, 5] = stress_tensor_array_enz[:, 5]
+        stress_tensor_array = _static_stress_ned(config, source_array, obs_plane)
 
         path_stress_tensor = str(
             os.path.join(
@@ -605,53 +626,9 @@ def compute_static_cfs_fix_depth(
             % (receiver_mechanism[0], receiver_mechanism[1])
         )
 
-    M = len(source_array)
-    N = len(obs_plane)
-
-    # Vectorized: repeat each source across N obs points, tile obs across M sources
-    event_depth_km_arr = np.repeat(source_array[:, 2], N)  # (M*N,)
-    receiver_depth_km_arr = np.tile(obs_plane[:, 2], M)  # (M*N,)
-    focal_mechanism_arr = np.repeat(source_array[:, 3:6], N, axis=0)  # (M*N, 3)
-    area_km_sq_arr = np.repeat(source_array[:, 6] * source_array[:, 7], N)  # (M*N,)
-    slip_m_arr = np.repeat(source_array[:, 8], N)  # (M*N,)
-
-    dist_km_arr, az_deg_arr = pairwise_spherical_dist_azimuth_km(
-        src_lat=source_array[:, 0],
-        src_lon=source_array[:, 1],
-        obs_lat=obs_plane[:, 0],
-        obs_lon=obs_plane[:, 1],
-    )
-
     print("reading stress tensors")
-    st_mn_bulk = seek_edcmp2_bulk(
-        path_green=config.path_green_static,
-        event_depth_km_arr=event_depth_km_arr,
-        receiver_depth_km_arr=receiver_depth_km_arr,
-        az_deg_arr=az_deg_arr,
-        dist_km_arr=dist_km_arr,
-        focal_mechanism_arr=focal_mechanism_arr,
-        rotate=True,
-        check_convert_pure_dp=False,
-        output_type="stress",
-        times_mu=True,
-        area_km_sq_arr=area_km_sq_arr,
-        slip_m_arr=slip_m_arr,
-        model_name=os.path.join(config.path_green_static, "noQ.nd"),
-        green_info=None,
-    )
-
-    # st_mn_bulk shape: (M*N, 6); sum over M sources to get per-obs stress → (N, 6)
-    stress_tensor_array_enz = st_mn_bulk.reshape(M, N, 6).sum(axis=0)
-
-    stress_tensor_array = np.zeros_like(stress_tensor_array_enz)
-    # ee en ez nn nz zz
-    # nn ne nd ee ed dd
-    stress_tensor_array[:, 0] = stress_tensor_array_enz[:, 3]
-    stress_tensor_array[:, 1] = stress_tensor_array_enz[:, 1]
-    stress_tensor_array[:, 2] = -stress_tensor_array_enz[:, 4]
-    stress_tensor_array[:, 3] = stress_tensor_array_enz[:, 0]
-    stress_tensor_array[:, 4] = -stress_tensor_array_enz[:, 2]
-    stress_tensor_array[:, 5] = stress_tensor_array_enz[:, 5]
+    N = len(obs_plane)
+    stress_tensor_array = _static_stress_ned(config, source_array, obs_plane)
 
     path_stress_tensor = str(
         os.path.join(

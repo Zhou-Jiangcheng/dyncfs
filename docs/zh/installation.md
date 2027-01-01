@@ -38,7 +38,14 @@ cd dyncfs
 
 DynCFS 4.0.0 需要 pygrnwang 4.0.0 或更高版本。从源码安装时，请将两个仓库的提交号与计算结果一同保存。历史算例使用的版本见[验证记录](validation.md)。
 
-在 Linux 和 macOS 上，QSEIS2027 和 QSSP2027 建库时先在当前环境的 `bin` 目录查找程序，找不到时再查找包内的 `pygrnwang/exec` 目录。静态建库所用的 EDGRN2 和 EDCMP2 需要环境目录中的可执行文件。若缺少程序，请按上面的步骤用 `-e` 安装 pygrnwang。
+在 Linux 和 macOS 上，QSEIS2027、QSSP2027、EDGRN2 和 EDCMP2 先在当前环境的 `bin` 目录查找程序，找不到时再查找包内的 `pygrnwang/exec` 目录。[EDSTAT2027](static.md) 使用包内的可执行文件。可用以下命令检查有限断层接口和静态求解器。
+
+```bash
+python -c "from pygrnwang.finite_fault import synthesize_finite_fault; from pygrnwang.edstat2027 import run_edstat2027"
+python -c "from pathlib import Path; import pygrnwang; print(list((Path(pygrnwang.__file__).parent / 'exec').glob('edstat2027.*')))"
+```
+
+若导入失败或文件列表为空，请用含 EDSTAT2027 的源码重新编译安装 pygrnwang。
 
 ## 安装已发布版本
 
