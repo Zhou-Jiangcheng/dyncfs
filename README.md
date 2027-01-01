@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://zhou-jiangcheng.github.io/dyncfs/"><img src="./docs/_static/dyncfs-logo.png" width="318" alt="DynCFS · Positive and negative Coulomb stress changes with a residual static offset" /></a>
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/"><img src="https://zhou-jiangcheng.github.io/dyncfs/_static/dyncfs-logo.png" width="318" alt="DynCFS · Positive and negative Coulomb stress changes with a residual static offset" /></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Zhou-Jiangcheng/dyncfs"><img alt="Code size" src="https://img.shields.io/github/languages/code-size/Zhou-Jiangcheng/dyncfs" /></a>
   <a href="https://github.com/Zhou-Jiangcheng/dyncfs/actions/workflows/docs.yml"><img alt="Documentation" src="https://img.shields.io/github/actions/workflow/status/Zhou-Jiangcheng/dyncfs/docs.yml?label=docs" /></a>
   <a href="https://zhou-jiangcheng.github.io/dyncfs/installation.html"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB" /></a>
-  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/github/license/Zhou-Jiangcheng/dyncfs" /></a>
+  <a href="https://github.com/Zhou-Jiangcheng/dyncfs/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Zhou-Jiangcheng/dyncfs" /></a>
 </p>
 
 <h2 align="center">
@@ -14,7 +14,7 @@
 </h2>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a><br />
+  <strong>English</strong> · <a href="https://github.com/Zhou-Jiangcheng/dyncfs/blob/main/README.zh-CN.md">简体中文</a><br />
   <a href="https://zhou-jiangcheng.github.io/dyncfs/">English documentation</a> ·
   <a href="https://zhou-jiangcheng.github.io/dyncfs/zh/">中文手册</a> ·
   <a href="https://zhou-jiangcheng.github.io/dyncfs/derivation.html">Mathematical derivation</a> ·
@@ -22,7 +22,7 @@
 </p>
 
 <p align="center">
-  <a href="https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html"><img src="./docs/_static/cases/ludian-rerun.png" width="100%" alt="Static and peak-to-peak dynamic Coulomb stress changes at 5 km depth for the Ludian earthquake" /></a><br />
+  <a href="https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html"><img src="https://zhou-jiangcheng.github.io/dyncfs/_static/cases/ludian-rerun.png" width="100%" alt="Static and peak-to-peak dynamic Coulomb stress changes at 5 km depth for the Ludian earthquake" /></a><br />
   <em>2014 Ludian earthquake · Static ΔCFS (left) and peak-to-peak dynamic ΔCFS (right) at 5 km depth</em>
 </p>
 
@@ -37,7 +37,14 @@ How soon does slip on one fault change the stress on another? DynCFS combines fi
 
 ## Quick install
 
-DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+. For the examples, activate a Python environment with Git and `gfortran` on your path. Start in the parent directory for both repositories.
+DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+. In an activated Python environment, install the release and check the command line.
+
+```bash
+python -m pip install "dyncfs==4.0.0"
+dyncfs --help
+```
+
+Pip installs pygrnwang automatically. If a compatible wheel is unavailable, building pygrnwang requires `gfortran`. To run the examples from source, start in the parent directory for both repositories with Git and `gfortran` on your path.
 
 ```bash
 git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git

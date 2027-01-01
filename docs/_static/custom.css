@@ -45,6 +45,7 @@
 .rst-content .wy-table-responsive table td,
 .rst-content .wy-table-responsive table th { white-space: normal; }
 .rst-content :is(p, li, dt, dd, th, td, h1, h2, h3) { overflow-wrap: anywhere; }
+.rst-content code.xref { overflow-wrap: anywhere; }
 .rst-content dl dt { font-weight: normal; }
 /* Override the theme's 80% minimum column width for API descriptions. */
 html.writer-html5 .rst-content dl.field-list { grid-template-columns: max-content minmax(0, 1fr); }
@@ -59,6 +60,12 @@ html.writer-html5 .rst-content dl.field-list { grid-template-columns: max-conten
   .manual-languages [aria-current] { display: none; }
   .manual-languages > a:last-child { border: 0; padding: 0; }
   .rst-content h1 { font-size: 1.55rem; }
+  /* Leave room for the descriptions beside long function names. */
+  .rst-content table:has(code.xref) th:first-child { width: 43%; }
+  .rst-content table:has(code.xref) :is(th, td) {
+    padding: .5rem;
+    vertical-align: top;
+  }
 }
 @media print {
   .language-switch { display: none !important; }

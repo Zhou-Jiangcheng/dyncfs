@@ -37,7 +37,14 @@
 
 ## 快速安装
 
-DynCFS 4.0.0 需要 Python 3.9 及以上版本、pygrnwang 4.0.0 及以上版本和 Matplotlib 3.9.2 及以上版本。运行算例前，先激活 Python 环境，确认可调用 Git 和 `gfortran`，再进入用于存放两个仓库的父目录。
+DynCFS 4.0.0 需要 Python 3.9 及以上版本、pygrnwang 4.0.0 及以上版本和 Matplotlib 3.9.2 及以上版本。激活 Python 环境后，运行以下命令安装并检查命令行入口。
+
+```bash
+python -m pip install "dyncfs==4.0.0"
+dyncfs --help
+```
+
+pip 会自动安装 pygrnwang。若没有匹配平台的 wheel，从源码构建 pygrnwang 需要 `gfortran`。如需从源码运行算例，请确认可调用 Git 和 `gfortran`，再进入用于存放两个仓库的父目录。
 
 ```bash
 git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git

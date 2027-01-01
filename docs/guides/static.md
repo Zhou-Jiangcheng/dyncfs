@@ -94,7 +94,7 @@ The FULL library for receivers at 5 km is in `runs/edstat/grn_s/edstat2027/5.00/
 
 ### Check the tensor with pygrnwang
 
-The quickstart source occupies 1 km², slips by 1 m and lies in material with density 2600 kg/m³ and S speed 3460 m/s. Its scalar moment is $2600\times3460^2\times10^6=3.112616\times10^{16}$ N m. With one cell per patch, pass its center to the [finite-fault reader](https://zhou-jiangcheng.github.io/pygrnwang/backends/finite-fault.html). Coordinates are latitude and longitude in degrees followed by positive-down depth in km. Read the same station coordinates used by DynCFS.
+The quickstart source occupies 1 km², slips by 1 m and lies in material with density 2600 kg/m³ and S speed 3460 m/s. Using $M_0=\rho v_S^2 A D$ gives a scalar moment of $3.112616\times10^{16}$ N m. With one cell per patch, pass its center to the [finite-fault reader](https://zhou-jiangcheng.github.io/pygrnwang/backends/finite-fault.html). Coordinates are latitude and longitude in degrees followed by positive-down depth in km. Read the same station coordinates used by DynCFS.
 
 ```python
 from pathlib import Path

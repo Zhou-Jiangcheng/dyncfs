@@ -84,7 +84,7 @@ dyncfs --config runs/edstat/quickstart.ini --create-static-lib --compute-static-
 
 ### 用 pygrnwang 核对应力张量
 
-快速入门的子断层面积为 1 km²，滑动量为 1 m，震源层密度为 2600 kg/m³，横波速度为 3460 m/s。标量地震矩为 $2600\times3460^2\times10^6=3.112616\times10^{16}$ N m。每个子断层只取一个单元时，可将中心坐标传入[有限断层接口](https://zhou-jiangcheng.github.io/pygrnwang/zh/finite-fault.html)。坐标依次为纬度、经度和向下为正的深度，前两项用度，深度用 km。以下代码从输入文件读取与 DynCFS 一致的接收点坐标。
+快速入门的子断层面积为 1 km²，滑动量为 1 m，震源层密度为 2600 kg/m³，横波速度为 3460 m/s。由 $M_0=\rho v_S^2 A D$ 算得标量地震矩为 $3.112616\times10^{16}$ N m。每个子断层只取一个单元时，可将中心坐标传入[有限断层接口](https://zhou-jiangcheng.github.io/pygrnwang/zh/finite-fault.html)。坐标依次为纬度、经度和向下为正的深度，前两项用度，深度用 km。以下代码从输入文件读取与 DynCFS 一致的接收点坐标。
 
 ```python
 from pathlib import Path
