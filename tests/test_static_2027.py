@@ -2,7 +2,10 @@
 
 import configparser
 import json
+import os
 from pathlib import Path
+from runpy import run_path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -21,7 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class StaticConfigurationTests(unittest.TestCase):
     def test_case_runner_brackets_static_receivers(self):
-        from docs.examples.run_case_studies import bracketing_depths
+        # The release job runs outside the checkout with the installed wheel.
+        # Load the example directly and limit its path and environment changes.
+        script = ROOT / "docs" / "examples" / "run_case_studies.py"
+        with patch.object(sys, "path", sys.path.copy()), patch.dict(os.environ):
+            bracketing_depths = run_path(str(script))["bracketing_depths"]
 
         grid = [4.25, 4.75, 5.25]
         self.assertEqual(bracketing_depths([5.], grid), [4.75, 5.25])
