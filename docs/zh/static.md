@@ -28,7 +28,7 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-9)
 print(cfs / 1000, "kPa")
 ```
 
-参考计算得到三个 ΔCFS 约为 −32.65、−13.85、−4.58 Pa。上面代码打印的是 kPa。该检查式适用于本例的 `mu_f=0.4` 和 `B_pore=0`。若 `B_pore` 非零，还要加入[平均应力项](conventions.md)。
+参考计算得到三个 ΔCFS 约为 −32.67、−13.86、−4.59 Pa。上面代码打印的是 kPa。该检查式适用于本例的 `mu_f=0.4` 和 `B_pore=0`。若 `B_pore` 非零，还要加入[平均应力项](conventions.md)。
 
 ## 为接收断层建库和计算
 
@@ -78,7 +78,7 @@ n_dip = 1
 dyncfs --config runs/edstat/quickstart.ini --create-static-lib --compute-static-cfs
 ```
 
-`results/static/cfs_static_plane1.csv` 中 30、60、90 km 处的 ΔCFS 约为 **−44.29、−13.23 和 −4.44 Pa**。加密后的网格直接采样这三个震中距，快速入门的粗网格需要在距离节点间插值。可继续加密网格检查收敛性。
+`results/static/cfs_static_plane1.csv` 中 30、60、90 km 处的 ΔCFS 约为 **−44.30、−13.23 和 −4.44 Pa**。加密后的网格直接采样这三个震中距，快速入门的粗网格需要在距离节点间插值。可继续加密网格检查收敛性。
 
 接收深度 5 km 的 FULL 库位于 `runs/edstat/grn_s/edstat2027/5.00/`。六张 float32 表 `mss.npy`、`mds.npy`、`mcl.npy`、`iso.npy`、`fz.npy`、`fx.npy` 共用 `edstat2027.json` 表头。请同时保留 `dyncfs.json`。复用前程序会核对模型、接收深度、网格、波数采样设置和数组格式。`check_finished=True` 时跳过检查通过的深度目录。目录名按 km 保留两位小数，不同接收深度应对应不同的目录名。
 
@@ -154,6 +154,10 @@ if __name__ == "__main__":
 在 `runs/static/` 下，`results/static/cfs_static_dep_5.00.csv` 应有九个值，`results/static/stress_tensor_dep_5.00.npy` 应为 `(9, 6)`，经度变化最快。参数以 km 和度表示。省略的参数从配置读取，模式 0、1 在函数和配置中均未指定接收机制时使用震源合成机制。直接调用网格函数可显式指定深度，命令行和 `run_all_static` 只在配置深度大于 0 时计算网格。
 
 ## 复用与均匀半空间
+
+**重建旧库。** 更新 pygrnwz 及其 EDSTAT2027 可执行文件，用原模型和网格重新运行 `create_static_lib`。新建 FULL 库的 `edstat2027.json` 含 `"quadrature_revision": 2`。开启 `check_finished=True` 时，缺少这一标记的库会重新计算。直接合成时，程序会拒绝不匹配的库。保留旧结果时请另建输出目录。
+
+**单独检验积分步长。** 在完整的 [INI 文件](configuration.md) 中设 `default_config=False`，固定距离和震源深度网格，在 `[static]` 中分别取 `wavenumber_sampling_rate=12` 和 `16` 建库。默认值为 12，这个参数也会传给 QSEIS2027。先比较同一接收点的静态 ΔCFS，再加密空间网格。均匀半空间的单位矩张量源可用 $r^3\sigma$ 检验远场衰减和符号。旧版线性插值可能令误差在特定距离累积，单纯增加采样率会移动尖峰。参见 [EDSTAT2027 波数积分](https://zhou-jiangcheng.github.io/pygrnwz/zh/edstat2027-derivation.html)。
 
 模型、深度网格和采样设置均未改变且表文件完整时，可跳过 `create_static_lib`。计算均匀弹性半空间时，设置 `default_config=False`、`layered=False`，并用 Pa 指定拉梅参数 `lam` 和 `mu`。EDSTAT2027 由这两个参数建立 FULL 表。分层模型与均匀半空间的对比见[汶川算例](wenchuan.md)。
 

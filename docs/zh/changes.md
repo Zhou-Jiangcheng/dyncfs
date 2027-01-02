@@ -2,6 +2,8 @@
 
 ## 4.0.1
 
+- 修正 EDSTAT2027 远场积分后，汶川算例的静态库覆盖 0–1,000 km。请使用配套的 pygrnwz [重建静态库](static.md)。仅当 `quadrature_revision` 为 2 且模型、网格和表文件通过检查时，DynCFS 才会复用已有静态库。动态库不受此项修改影响。
+
 - [安装 DynCFS 和 `pygrnwz>=4.0.1`](installation.md)。Python 接口和原生求解器由同一个包提供。
 - [静态计算](static.md)统一使用 EDSTAT2027 FULL 库。请删除原有的 `backend` 设置，或改为 `edstat2027`，并在空目录中重新建库。程序在震源深度、震中距和接收深度三个方向上插值。
 - `[static]` 中可用 `source_depth_range_km` 和 `distance_range_km` 单独调整静态建库范围，覆盖所有积分单元中心，动态网格保持不变。

@@ -67,7 +67,7 @@ python docs/examples/quickstart.py --prepare-only --output-dir runs/dynamic
 python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-打开 `runs/static/summary.json`，三个接收点的静态 ΔCFS 应约为 **−32.65、−13.85 和 −4.58 Pa**。动态结果 `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` 的每一行包含 256 个采样点，采样间隔为 0.5 s。可参照[快速入门](https://zhou-jiangcheng.github.io/dyncfs/zh/quickstart.html)核对时程，再根据[输入格式](https://zhou-jiangcheng.github.io/dyncfs/zh/input-files.html)和[结果验证](https://zhou-jiangcheng.github.io/dyncfs/zh/validation.html)换用自己的模型。
+打开 `runs/static/summary.json`，三个接收点的静态 ΔCFS 应约为 **−32.67、−13.86 和 −4.59 Pa**。动态结果 `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` 的每一行包含 256 个采样点，采样间隔为 0.5 s。可参照[快速入门](https://zhou-jiangcheng.github.io/dyncfs/zh/quickstart.html)核对时程，再根据[输入格式](https://zhou-jiangcheng.github.io/dyncfs/zh/input-files.html)和[结果验证](https://zhou-jiangcheng.github.io/dyncfs/zh/validation.html)换用自己的模型。
 
 ## 联系方式
 

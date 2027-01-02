@@ -22,7 +22,7 @@ The static library samples source depths 10 and 11 km, receiver depth 5 km and d
 
 ## 2. Check the sign and units
 
-For this example `mu_f=0.4` and `B_pore=0`. Tension is positive. The three ΔCFS values should be close to **−32.65, −13.85 and −4.58 Pa**. Run this check from the same root.
+For this example `mu_f=0.4` and `B_pore=0`. Tension is positive. The three ΔCFS values should be close to **−32.67, −13.86 and −4.59 Pa**. Run this check from the same root.
 
 ```python
 from pathlib import Path

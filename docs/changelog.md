@@ -2,6 +2,8 @@
 
 ## 4.0.1
 
+- The Wenchuan static tables now cover 0–1,000 km with the corrected EDSTAT2027 quadrature. [Rebuild static libraries](guides/static.md) with the matching pygrnwz solver. DynCFS reuses a static library only if `quadrature_revision` is 2 and the model, grid and files pass validation. This change leaves dynamic libraries unaffected.
+
 - [Install DynCFS with `pygrnwz>=4.0.1`](installation.md). The Python imports and native solver commands now use the same package.
 - [Static stress](guides/static.md) uses EDSTAT2027 FULL tables exclusively. Remove the old `backend` entry or set it to `edstat2027`. Build a new library in an empty directory. The solver interpolates in source depth and distance, and DynCFS interpolates between receiver depths.
 - The optional `[static]` bounds `source_depth_range_km` and `distance_range_km` extend static coverage independently of the dynamic grid. Cover the centers of all integration cells.

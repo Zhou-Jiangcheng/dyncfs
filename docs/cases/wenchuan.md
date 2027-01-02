@@ -180,10 +180,10 @@ at 18 s. Final static ΔCFS on plane 5 ranges from −5.577 to +3.914 MPa.
 | Receivers | 15 km depth, latitude 28.5–34.5°, longitude 101–107°, 0.01° spacing (601 × 601 points) |
 | Receiver mechanism | Strike 223°, dip 47°, rake 131° |
 | Friction / Skempton coefficient | 0.4 / 0 |
-| Static libraries | Source depths 0.5–30.5 km (1 km), distances 0–720 km (1 km), receiver depth 15 km |
+| Static libraries | Source depths 0.5–30.5 km (1 km), distances 0–1,000 km (1 km), receiver depth 15 km |
 | Half-space elasticity | λ = 25.21168 GPa, μ = 31.12616 GPa |
 
-The source-depth nodes straddle 15 km so the zero-distance column avoids a coincident source and receiver. The maximum distance to a grid corner is about 697 km. The 720 km table covers the map. Check far-field decay again if you change the grid or wavenumber sampling. The following maps show the 4.0.0 calculation.
+The source-depth nodes straddle 15 km so the zero-distance column avoids a coincident source and receiver. The maximum distance to a grid corner is about 697 km. The static tables extend to 1,000 km so decay can also be checked beyond the map. In the uniform half-space, a pure NE moment at 15.5 km depth gives $r^3\sigma_{NE}/M_{NE}\approx+0.159182$ at 880 km due north and 15 km depth. This checks one Green function. The fault ΔCFS includes the contributions of all patches. The following maps show the 4.0.0 calculation.
 
 ![Static CFS at 15 km in a half-space and a layered model, and their difference](../_static/cases/wenchuan-static-rerun.png)
 

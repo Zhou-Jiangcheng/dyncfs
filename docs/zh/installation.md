@@ -49,7 +49,7 @@ python -c "from pygrnwz.finite_fault import synthesize_finite_fault"
 
 ## 迁移已有格林函数库
 
-静态计算使用 EDSTAT2027，动态计算使用 QSEIS2027 或 QSSP2027。若原库由旧后端生成，请保留原始数据，并在新目录中重新建库。静态计算请在 `[static]` 中设置 `backend = edstat2027`。旧五基元应力文件无法直接用于 FULL 库合成。若已有 2027 后端的库，复用前请核对元数据，并复算一个已知接收点。详见[静态计算](static.md)与[动态计算](dynamic.md)。
+静态计算使用 EDSTAT2027，动态计算使用 QSEIS2027 或 QSSP2027。若原库由旧后端生成，请保留原始数据，并在新目录中重新建库。静态计算请在 `[static]` 中设置 `backend = edstat2027`。旧五基元应力文件无法直接用于 FULL 库合成。若已有 EDSTAT2027 库的 `edstat2027.json` 缺少 `"quadrature_revision": 2`，请使用配套的 pygrnwz 源码重新编译求解器并重建静态库。复用动态库前请核对元数据，并复算一个已知接收点。详见[静态计算](static.md)与[动态计算](dynamic.md)。
 
 ## 验证安装
 

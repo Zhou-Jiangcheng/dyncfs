@@ -22,7 +22,7 @@ python docs/examples/quickstart.py --output-dir runs/static
 
 ## 2. 核对应力正负号和单位
 
-本例 `mu_f=0.4`，`B_pore=0`，法向应力以张性为正。三个接收点的 ΔCFS 应接近 **−32.65、−13.85、−4.58 Pa**。可用以下代码从法向和剪应力独立复核。
+本例 `mu_f=0.4`，`B_pore=0`，法向应力以张性为正。三个接收点的 ΔCFS 应接近 **−32.67、−13.86、−4.59 Pa**。可用以下代码从法向和剪应力独立复核。
 
 ```python
 from pathlib import Path

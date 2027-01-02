@@ -33,11 +33,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check out pygrnwz 4.0.1 for the tutorial calculations
+      - name: Check out pygrnwz with corrected EDSTAT2027 quadrature
         uses: actions/checkout@v6
         with:
           repository: Zhou-Jiangcheng/pygrnwz
-          ref: 847cb31552c5ca791a1d22f31485b906c7c9be16
+          ref: b7da07eace7b29e1a594c94d4b87ef0efed52d9b
           path: backend
           persist-credentials: false
       - uses: conda-incubator/setup-miniconda@v4
@@ -58,9 +58,12 @@ jobs:
           python -m pip check
           python - <<'PY'
           from pathlib import Path
+
           import pygrnwz
+          from pygrnwz.edstat2027 import QUADRATURE_REVISION
 
           assert pygrnwz.__version__ == "4.0.1"
+          assert QUADRATURE_REVISION == 2
           assert Path(pygrnwz.__file__).resolve().is_relative_to(Path("backend").resolve())
           PY
           dyncfs --help

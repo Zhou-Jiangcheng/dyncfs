@@ -29,7 +29,7 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-9)
 print(cfs / 1000, "kPa")
 ```
 
-A reference run gave approximately −32.65, −13.85 and −4.58 **Pa**
+A reference run gave approximately −32.67, −13.86 and −4.59 **Pa**
 at 30, 60 and 90 km, respectively. The printed values above are in kPa.
 The identity uses this example's `mu_f=0.4` and `B_pore=0`. For nonzero
 `B_pore`, include the [mean stress term](../conventions.md).
@@ -86,7 +86,7 @@ Build and apply the library from the same working directory.
 dyncfs --config runs/edstat/quickstart.ini --create-static-lib --compute-static-cfs
 ```
 
-The resulting `results/static/cfs_static_plane1.csv` contains approximately **−44.29, −13.23 and −4.44 Pa** at 30, 60 and 90 km. The refined grid samples all three distances directly. The quickstart grid interpolates at each station. Refine the grid again to test convergence.
+The resulting `results/static/cfs_static_plane1.csv` contains approximately **−44.30, −13.23 and −4.44 Pa** at 30, 60 and 90 km. The refined grid samples all three distances directly. The quickstart grid interpolates at each station. Refine the grid again to test convergence.
 
 The FULL library for receivers at 5 km is in `runs/edstat/grn_s/edstat2027/5.00/`. The six float32 arrays `mss.npy`, `mds.npy`, `mcl.npy`, `iso.npy`, `fz.npy` and `fx.npy` share an `edstat2027.json` header. Keep `dyncfs.json` alongside them. DynCFS validates the model, depth, grid, sampling settings and array layout before reuse. With `check_finished=True`, the builder skips compatible depth folders. Depth names use km to two decimal places, so distinct model depths must yield distinct names.
 
@@ -175,6 +175,10 @@ The direct grid function accepts an explicit depth independently of
 `fixed_obs_depth>0` gate.
 
 ## Reuse and half-space calculations
+
+**Rebuild older libraries.** Update pygrnwz and its EDSTAT2027 executable, then run `create_static_lib` with the original model and grid. A new FULL library records `"quadrature_revision": 2` in `edstat2027.json`. With `check_finished=True` the builder recomputes unmarked tables. Synthesis alone rejects mismatched libraries. Select a fresh output directory to preserve earlier results.
+
+**Isolate the integration step.** In a complete [INI file](../configuration.md), set `default_config=False`. Keep both spatial grids fixed and build with `wavenumber_sampling_rate=12` and `16` in `[static]`. The default is 12. QSEIS2027 also uses this parameter. Compare static ΔCFS at identical receivers before refining the grids. For a unit moment in a homogeneous half-space, inspect the sign and decay of $r^3\sigma$. With the earlier linear interpolation, increasing the sampling factor could shift error peaks to other distances. See the [EDSTAT2027 quadrature](https://zhou-jiangcheng.github.io/pygrnwz/backends/edstat2027-derivation.html).
 
 Skip `create_static_lib` when using an unchanged compatible library.
 For a uniform elastic half-space, set `default_config=False`, `layered=False` and supply `lam` and `mu` in Pa. EDSTAT2027 then builds the FULL tables from these Lamé parameters.

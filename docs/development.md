@@ -28,6 +28,6 @@ python docs/examples/quickstart.py --output-dir runs/check-static
 
 Open `runs/check-static/summary.json`. The third column of
 `normal_shear_cfs_pa` gives static ΔCFS. At 30, 60 and 90 km the values
-should be about −32.65, −13.85 and −4.58 Pa, respectively.
+should be about −32.67, −13.86 and −4.59 Pa, respectively.
 
 If imports work but the library is incomplete, keep the failed job's input and solver output. Check the path, available memory, model layers and grid bounds before retrying. Include the two package versions, the command, the failing stage and the first solver error in an [issue](https://github.com/Zhou-Jiangcheng/dyncfs/issues). Remove private paths and data before sharing.

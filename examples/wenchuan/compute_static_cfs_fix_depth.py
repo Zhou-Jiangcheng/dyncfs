@@ -5,7 +5,7 @@ if __name__ == "__main__":
     config.read_config("wenchuan.ini")
     config.source_inds = [1, 2, 3, 4, 5]
     config.source_shapes = [[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]
-    config.static_dist_range = [0, 720]
+    config.static_dist_range = [0, 1000]
     config.static_delta_dist = 1
     # Offset the depth nodes to avoid a singular table entry at (r=0, z=15 km).
     config.static_source_depth_range = [0.5, 30.5]

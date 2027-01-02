@@ -58,13 +58,15 @@ print(np.max(np.abs(dyn), axis=1))
 
 ### DynCFS 4.0.1 with pygrnwz 4.0.1
 
+The static values below use EDSTAT2027 quadrature revision 2. Check `quadrature_revision` in `edstat2027.json` and [rebuild older libraries](guides/static.md) before comparing results.
+
 The [quickstart](quickstart.md) uses EDSTAT2027 for a single patch and QSEIS2027 for its stress history. The dynamic files contain three traces of 256 samples. The peak time refers to the largest absolute ΔCFS on each trace.
 
 | Distance (km) | Static ΔCFS (Pa) | Peak absolute dynamic ΔCFS (Pa) | Peak time (s) |
 |---:|---:|---:|---:|
-| 30 | −32.65439 | 1,344.6627 | 11.5 |
-| 60 | −13.85412 | 808.3623 | 21.5 |
-| 90 | −4.58479 | 833.4467 | 30.5 |
+| 30 | −32.66822 | 1,344.6627 | 11.5 |
+| 60 | −13.85753 | 808.3623 | 21.5 |
+| 90 | −4.58581 | 833.4467 | 30.5 |
 
 The historical static results below used EDGRN2/EDCMP2 and nearest-node lookup. EDSTAT2027 interpolates between samples. The 10 km distance spacing makes this difference visible at 30 km. Use the [1 km grid](guides/static.md) to check sensitivity to sampling.
 

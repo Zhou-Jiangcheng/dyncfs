@@ -68,8 +68,16 @@ def half_space_far_field(library):
             scaled = np.abs(stress).max(axis=1) * far**3
             assert np.isfinite(scaled).all()
             peak = max(peak, float(scaled.max()))
-    assert 0 < peak < 10, peak
-    return {"max_abs_stress_times_r3_per_unit_moment_r_ge_10km": peak, "limit": 10}
+    # Specific to the supplied Wenchuan half-space, grid and moment convention.
+    # A smoothed Okada strike-slip point source gives this signed shear response.
+    assert 0 < peak < 1., peak
+    src = dict(position_m=(0., 0., 15500.), moment_tensor_nm=(0., 1., 0., 0., 0., 0.))
+    radius = 880000.
+    shear = seek_edstat2027(folder, [src], [(radius, 0.)])["stress"][0, 3]
+    check = float(shear) * radius**3
+    np.testing.assert_allclose(check, 0.15918169, rtol=0., atol=2e-6)
+    return {"max_abs_stress_times_r3_per_unit_moment_r_ge_10km": peak, "limit": 1.,
+            "scaled_ne_shear_at_880_km": check}
 
 
 def dynamic_sample(case, cases_dir):

@@ -1,6 +1,7 @@
 """Static finite-fault interface and DynCFS stress convention regressions."""
 
 import configparser
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -153,6 +154,14 @@ class EDSTATTests(unittest.TestCase):
             (self.folder / "edstat2027/2.00/fz.npy").write_bytes(b"partial")
             cfs_static.create_static_lib(cfg)
             self.assertEqual(build.call_count, 1)
+            # A stale library can be complete and have the right shape.
+            meta = self.folder / "edstat2027/2.00/edstat2027.json"
+            info = json.loads(meta.read_text(encoding="utf-8"))
+            self.assertEqual(info.pop("quadrature_revision"), 2)
+            meta.write_text(json.dumps(info), encoding="utf-8")
+            cfs_static.create_static_lib(cfg)
+            self.assertEqual(build.call_count, 2)
+            self.assertEqual(json.loads(meta.read_text(encoding="utf-8"))["quadrature_revision"], 2)
         cfs_static.compute_static_cfs(cfg)
         st = np.load(self.folder / "stress_tensor_plane1.npy")
         cfs = np.loadtxt(self.folder / "cfs_static_plane1.csv", delimiter=",")

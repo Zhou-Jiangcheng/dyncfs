@@ -49,7 +49,7 @@ If a solver is missing, check `gfortran --version` and reinstall pygrnwz from so
 
 ## Migrate existing libraries
 
-DynCFS uses EDSTAT2027 for static stress and QSEIS2027 or QSSP2027 for dynamic stress. To migrate from an older backend, keep the original data and build a new library in a separate output directory. Set `backend = edstat2027` under `[static]` for static work. The old five-mechanism files cannot serve as FULL tables. For existing 2027 libraries, compare metadata and a known receiver before reuse. See [static calculations](guides/static.md) and [dynamic calculations](guides/dynamic.md).
+DynCFS uses EDSTAT2027 for static stress and QSEIS2027 or QSSP2027 for dynamic stress. To migrate from an older backend, keep the original data and build a new library in a separate output directory. Set `backend = edstat2027` under `[static]` for static work. The old five-mechanism files cannot serve as FULL tables. Rebuild any EDSTAT2027 library whose `edstat2027.json` lacks `"quadrature_revision": 2`. Use the matching pygrnwz source and recompile its solver. For dynamic libraries, compare metadata and a known receiver before reuse. See [static calculations](guides/static.md) and [dynamic calculations](guides/dynamic.md).
 
 ## Verify the active environment
 

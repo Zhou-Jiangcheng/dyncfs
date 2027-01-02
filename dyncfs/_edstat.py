@@ -63,7 +63,8 @@ def _ready(folder, settings):
         if marker != settings:
             return False
         info = json.loads((folder / "edstat2027.json").read_text(encoding="utf-8"))
-        if info["format"] != "EDSTAT2027-FULL-1":
+        # Older tables share the same shape but may contain far-field spikes.
+        if info["format"] != "EDSTAT2027-FULL-1" or info.get("quadrature_revision") != 2:
             return False
         grid = settings["distances_m"] + settings["source_depths_m"] + [settings["receiver_depth_m"]]
         if info["grid"][:7] != grid:
@@ -89,6 +90,9 @@ def create_library(config):
         if config.check_finished and _ready(folder, settings):
             return
         run_edstat2027(folder, **settings)
+        info = json.loads((folder / "edstat2027.json").read_text(encoding="utf-8"))
+        if info.get("quadrature_revision") != 2:
+            raise RuntimeError("Update pygrnwz and rebuild its EDSTAT2027 solver with quadrature revision 2")
         (folder / "dyncfs.json").write_text(json.dumps(settings), encoding="utf-8")
 
     # Each call launches a separate solver process with an isolated working directory.
@@ -157,7 +161,7 @@ def stress_enu(config, source_array, receivers):
         folder = _folder(config, depths[i])
         settings = dict(common, receiver_depth_m=float(depths[i] * 1000))
         if not _ready(folder, settings):
-            raise ValueError(f"Missing or incompatible EDSTAT2027 tables at {folder}. Rebuild the library.")
+            raise ValueError(f"Missing or incompatible EDSTAT2027 tables at {folder}. Rebuild with quadrature revision 2.")
         batch = receivers[active].copy()
         batch[:, 2] = depths[i]
         _, stress = synthesize_finite_fault(

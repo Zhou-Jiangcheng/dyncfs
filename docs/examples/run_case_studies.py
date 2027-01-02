@@ -234,10 +234,10 @@ def static_case(case, config, output, spacing):
         snapshots.append(summarize(target/"cfs_static_plane5.csv", f"cut_stf={nt}, Pa"))
     maps = {}
     for layered, label in [(True,"static_layer"), (False,"static_half")]:
-        # The farthest patch-to-corner distance is 697 km. Keep a margin and
-        # stagger the depth nodes so r=0 never samples a collocated point source.
+        # Include the 880 km control point in the half-space audit. Stagger
+        # the depth nodes so r=0 never samples a collocated point source.
         mc = build_static(config, output/f"grn_{label}", [15.],
-            source_range=[0.5,30.5], source_step=1, distance_range=[0,720], distance_step=1, layered=layered)
+            source_range=[0.5,30.5], source_step=1, distance_range=[0,1000], distance_step=1, layered=layered)
         target = output/"results"/label
         target.mkdir(parents=True, exist_ok=True)
         maps[label] = compute_map_batched(mc, target, spacing)

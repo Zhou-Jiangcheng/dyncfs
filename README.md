@@ -67,7 +67,7 @@ Run the next command only after preparation creates a new `quickstart.ini`. If p
 python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-Open `runs/static/summary.json`. The three static ΔCFS values should be about **−32.65, −13.85 and −4.58 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to verify the traces, then check the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html) and [validation results](https://zhou-jiangcheng.github.io/dyncfs/validation.html) before changing the model.
+Open `runs/static/summary.json`. The three static ΔCFS values should be about **−32.67, −13.86 and −4.59 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to verify the traces, then check the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html) and [validation results](https://zhou-jiangcheng.github.io/dyncfs/validation.html) before changing the model.
 
 ## Contact
 
