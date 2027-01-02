@@ -110,10 +110,7 @@ Degree distances are converted to km during parsing. For a depth range `[a, b]` 
 the parser computes `round((b - a) / h + 1)` grid points and spaces them
 with `linspace`. Choose a step that divides the range exactly. Cover every
 source/receiver pair and allow a margin around queries.
-EDGRN takes 2–401 source depths and 2–10,000 distances. Start with
-a positive minimum distance in a configuration used for both workflows.
-The EDGRN2/EDCMP2 reader takes the nearest library node. For EDSTAT2027, include the source depths and ranges of the individual cell centers and both receiver depths used in interpolation. For dynamics, check that
-the neighboring depths and distance bins are all available.
+EDSTAT2027 interpolates in source depth, distance and receiver depth. Cover every cell center and include both bracketing receiver depths. If the distance grid starts at zero, avoid giving any weight to a node where source and receiver coincide. Check the neighboring depth and distance nodes separately for dynamic calculations.
 
 Derived static attributes include `static_source_depth_range`,
 `static_source_delta_depth`, `static_dist_range`, `static_delta_dist`
@@ -126,11 +123,13 @@ edit the INI and read it again when changing library geometry.
 
 | Optional `[static]` key | Default | Meaning |
 | --- | --- | --- |
-| `backend` | `edgrn_edcmp` | Select `edstat2027` for finite-patch integration with six unit-response tables per receiver depth. |
+| `backend` | `edstat2027` | The only static backend. Each receiver depth uses six FULL tables. Rebuild legacy libraries in a new directory. |
+| `source_depth_range_km` | Source bounds in `[grn_region]` | Optional static source-depth bounds in km. Keep the same depth step. |
+| `distance_range_km` | Distance bounds in `[grn_region]` | Optional static distance bounds in km, even when dynamic distances use degrees. The distance step is unchanged. |
 | `n_strike` | 1 | Positive number of cells along strike in each source patch. |
 | `n_dip` | 1 | Positive number of cells down dip in each source patch. |
 
-These keys apply even with `default_config=True`. Counts greater than one require `backend = edstat2027`. They control source quadrature independently of the Green-function grid. One cell evaluates the patch at its center. Each EDSTAT2027 table has 2–402 source depths and 2–10,000 distances. A single requested source depth or range adds a second node one step deeper or farther. To refine, see the [three-receiver EDSTAT2027 example](guides/static.md).
+These keys apply even with `default_config=True`. They control source quadrature independently of the Green-function grid. One cell evaluates the patch at its center. Each EDSTAT2027 table has 2–402 source depths and 2–10,000 distances. A single requested source depth or range adds a second node one step deeper or farther. To refine, see the [three-receiver EDSTAT2027 example](guides/static.md).
 
 ## Sampling and parallelism
 
@@ -209,11 +208,11 @@ output_observables = [0,0,0,0,0,1,0,0,0,0,0]
 
 - Set any of the first three controls to zero for automatic estimation. A positive `max_slowness` is in s/km. A positive `min_harmonic` sets the end of the low-frequency degree search. The final cutoff may lie on either side of this value. A positive `max_harmonic` caps the calculation and must be at least `max(12, min_harmonic)`. Both degrees must be integers.
 - An omitted tolerance gives `1e-4` if any control is zero. Three positive controls with no tolerance retain the previous fixed schedule. Set `harmonic_tolerance=0` to disable refinement or select a value strictly between zero and one to enable it.
-- The tolerance controls a spectral truncation estimate. Check signed stress and ΔCFS histories against a tighter run, particularly near the source or when source and receiver depths coincide. See [how truncation affects ΔCFS](derivation.md) and the [QSSP2027 derivation](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html).
+- The tolerance controls a spectral truncation estimate. Check signed stress and ΔCFS histories against a tighter run, particularly near the source or when source and receiver depths coincide. See [how truncation affects ΔCFS](derivation.md) and the [QSSP2027 derivation](https://zhou-jiangcheng.github.io/pygrnwz/backends/qssp2027-derivation.html).
 
-Update pygrnwang and recompile QSSP2027 together. For automatic or adaptive
+Update pygrnwz and recompile QSSP2027 together. For automatic or adaptive
 calculations, or a point source with a receiver at the same depth, check
-`qssp2027.log` for `QSSP2027 spectral revision 3`. The new pygrnwang builder
+`qssp2027.log` for `QSSP2027 spectral revision 3`. The new pygrnwz builder
 requires this marker before accepting the run. DynCFS warns when reading
 an affected older library. Rebuild automatic or adaptive spectra and
 waveforms. For fixed bounds with zero tolerance, resynthesize same-depth
@@ -237,7 +236,7 @@ settings, rebuild the library in a separate output directory.
 With `default_config=False`, provide settings for both dynamic backends and the static solver as in the bundled INI. The receiver depth batch size remains optional.
 
 For static `layered=False`, supply Lamé parameters `lam` and `mu` in Pa.
-The default workflow still invokes EDGRN before EDCMP. EDSTAT2027 builds its FULL tables for a uniform elastic model.
+EDSTAT2027 uses these constants to build the FULL tables for a uniform elastic half-space.
 For QSEIS2027, `max_slowness=None` becomes None and
 `slowness_window=[0,0,0,0]` becomes None. Keep the stress observable enabled
 with the correct backend-specific list length.
@@ -251,7 +250,7 @@ with zeros for automatic degree estimates.
 
 ```{literalinclude} ../examples/wenchuan/wenchuan.ini
 :language: ini
-:lines: 179,188,193,200-201,205,215,220,225,231,243,252,259,265,273,279,287,292,299,303,312-314,320-321,327-328,337-338,343
+:lines: 179-180,182-184,193,198,205-206,210,220,225,230,236,248,257,264,270,278,284,292,297,304,308,317-319,325-326,332-333,342-343,348
 ```
 
 See [dynamic calculations](guides/dynamic.md) for zero-frequency correction

@@ -10,27 +10,24 @@ import json
 from multiprocessing import get_context
 import warnings
 
-# import warnings
-# warnings.filterwarnings('error', category=RuntimeWarning)
-
 import numpy as np
 import pandas as pd
 from scipy import signal
 from tqdm import tqdm
 
-from pygrnwang import create_qssp2027 as _qssp_inputs
-from pygrnwang.create_qssp2027_bulk import (
+from pygrnwz.create_qssp2027 import resolve_harmonic_tolerance
+from pygrnwz.create_qssp2027_bulk import (
     pre_process_qssp2027,
     create_grnlib_qssp2027_parallel,
 )
-from pygrnwang.read_qssp2027 import seek_qssp2027
-from pygrnwang.create_qseis2027_bulk import (
+from pygrnwz.read_qssp2027 import seek_qssp2027
+from pygrnwz.create_qseis2027_bulk import (
     pre_process_qseis2027,
     create_grnlib_qseis2027_parallel,
 )
-from pygrnwang.read_qseis2027 import seek_qseis2027
-from pygrnwang.focal_mechanism import plane2nd, check_convert_fm, mt2plane
-from pygrnwang.signal_process import resample
+from pygrnwz.read_qseis2027 import seek_qseis2027
+from pygrnwz.focal_mechanism import plane2nd, check_convert_fm, mt2plane
+from pygrnwz.signal_process import resample
 
 from .configuration import CfsConfig
 from .signal_process import correct_zero_frequency
@@ -61,20 +58,10 @@ def _check_backend(info, use_spherical):
 
 
 def _qssp_controls(config):
-    """Use the original keyword set for fixed runs with older pygrnwang builds."""
+    """Use the same resolved tolerance to build and validate a QSSP2027 library."""
     controls = dict(max_slowness=config.max_slowness, min_harmonic=config.min_harmonic,
                     max_harmonic=config.max_harmonic)
-    if config.harmonic_tolerance in (None, 0) and all(
-        value is not None and value > 0 for value in controls.values()
-    ):
-        return controls
-    resolve = getattr(_qssp_inputs, "resolve_harmonic_tolerance", None)
-    if resolve is None:
-        raise RuntimeError(
-            "Automatic or adaptive degrees require pygrnwang and QSSP2027 "
-            "with harmonic_tolerance support. Update both before building the library."
-        )
-    controls["harmonic_tolerance"] = resolve(
+    controls["harmonic_tolerance"] = resolve_harmonic_tolerance(
         **controls, harmonic_tolerance=config.harmonic_tolerance
     )
     return controls
@@ -181,7 +168,7 @@ def create_dynamic_lib(config: CfsConfig):
 
 
 def _qssp_lead_samples(time_reduction, dt):
-    # pygrnwang interpolates fractional shifts. Keep both neighbors of
+    # pygrnwz interpolates fractional shifts. Keep both neighbors of
     # the final sample, snapping only floating point noise at integer offsets.
     offset = -time_reduction * (1 / dt)
     nearest = round(offset)
@@ -256,8 +243,7 @@ def _load_green_info(config):
         raise ValueError("Library sampling interval differs from sampling_interval_cfs.")
     if config.use_spherical:
         requested = _qssp_controls(config)
-        # Older QSSP2027 libraries always used manual cutoffs.
-        requested.setdefault("harmonic_tolerance", 0.0)
+        # QSSP2027 tables written before adaptive summation use fixed cutoffs.
         for key, value in requested.items():
             stored = info.get(key, 0.0 if key == "harmonic_tolerance" else None)
             if stored != value:
@@ -1302,7 +1288,7 @@ def run_parallel_jobs(target, jobs, processes_num: int):
       thread pools are already initialized: a forked child keeps all these threads
       (the thread-count variables are ignored) and some OpenMP runtimes may hang.
     - Each worker uses one BLAS/OpenMP thread to avoid oversubscription.
-    - Workers are reused for all chunks, so numpy/scipy/pygrnwang are imported only
+    - Workers are reused for all chunks, so numpy/scipy/pygrnwz are imported only
       once per worker.
 
     Scripts calling this function must be protected by `if __name__ == "__main__":`.

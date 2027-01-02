@@ -6,9 +6,11 @@ from pathlib import Path
 
 import numpy as np
 
-from pygrnwang.edstat2027 import run_edstat2027
-from pygrnwang.finite_fault import synthesize_finite_fault
-from pygrnwang.utils import convert_earth_model_nd2inp
+from pygrnwz.edstat2027 import run_edstat2027
+from pygrnwz.finite_fault import synthesize_finite_fault
+from pygrnwz.utils import convert_earth_model_nd2inp
+
+from .configuration import _check_static_backend
 
 
 def _grid(bounds, spacing):
@@ -21,6 +23,7 @@ def _grid(bounds, spacing):
 
 
 def _settings(config):
+    _check_static_backend(config.static_backend)
     distances = _grid(config.static_dist_range, config.static_delta_dist)
     depths = _grid(config.static_source_depth_range, config.static_source_delta_depth)
     if config.layered:
@@ -76,7 +79,7 @@ def _ready(folder, settings):
 
 
 def create_library(config):
-    """Build independent depth directories without touching legacy EDGRN tables."""
+    """Build FULL tables in separate directories for each receiver depth."""
     common = _settings(config)
     depths = _depths(config)
 

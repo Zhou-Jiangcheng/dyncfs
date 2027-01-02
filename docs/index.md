@@ -45,7 +45,7 @@ Compute static and dynamic Coulomb failure stress changes.
 :::
 ::::
 
-For [static stress](guides/static.md), use EDSTAT2027 for finite-patch integration or EDGRN2/EDCMP2 for the default calculation. Both use patch area and slip. For [dynamic stress](guides/dynamic.md), supply the seismic moment and source time function. Choose **QSEIS2027** for a layered half-space or **QSSP2027** for a spherical Earth. When upgrading, [rebuild dynamic libraries](changelog.md) in a fresh directory.
+For [static stress](guides/static.md), pygrnwz uses **EDSTAT2027** to integrate slip over finite patches. For [dynamic stress](guides/dynamic.md), supply the seismic moment and source time function. Choose **QSEIS2027** for a layered half-space or **QSSP2027** for a spherical Earth. When upgrading, [rebuild dynamic libraries](changelog.md) in a fresh directory.
 
 The [Wenchuan example](cases/wenchuan.md) resolves stress on a known receiver fault. The [Ludian example](cases/ludian.md) maps stress changes at a fixed depth.
 

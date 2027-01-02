@@ -4,6 +4,8 @@ Compute static and dynamic Coulomb stress changes at **5 km depth** for
 the 3 August 2014 Ludian earthquake in Yunnan. Compare the peak-to-peak
 dynamic ΔCFS on the 41 × 41 grid with the locations of catalog events.
 
+The commands below use DynCFS 4.0.1 and pygrnwz 4.0.1. The published example figures and timings on this page are from DynCFS 4.0.0 with EDGRN2/EDCMP2 for static stress. Use the [4.0.1 checks](../validation.md) for the current EDSTAT2027 workflow.
+
 ## Run the calculation
 
 Follow [installation](../installation.md), activate the environment, then
@@ -19,11 +21,11 @@ python docs/examples/run_case_studies.py --case ludian --output-dir runs/ludian 
 python docs/examples/run_case_studies.py --case ludian --output-dir runs/ludian --processes 4 --stage dynamic
 ```
 
-1. **Static** builds an EDGRN2/EDCMP2 library and resolves stress on the
+1. **Static** builds EDSTAT2027 FULL tables and resolves stress on the
    receiver grid.
 2. **Dynamic library** prepares the travel-time tables and QSEIS2027
    kernels. For TauP, put both `java` and `javac` on PATH. Without a JDK,
-   pygrnwang can use ObsPy.
+   pygrnwz can use ObsPy.
 3. **Dynamic** uses those kernels to synthesize 1,681 stress histories.
    Steps 2 and 3 suffice if only dynamic results are needed.
 
@@ -33,7 +35,7 @@ sample count. Leave memory for Python and the operating system.
 Allow several GB of disk space for the library, intermediate files and
 the exported histories.
 
-With 20 workers, DynCFS and pygrnwang 4.0.0 took **10.3 s** for the
+The 4.0.0 run with 20 workers took **10.3 s** for the
 static stage, **364.7 s** to build a fresh dynamic library
 and **65.4 s** for dynamic synthesis. See [validation](../validation.md)
 for the full-grid checks and the earlier comparison with 3.1.1 and
@@ -126,7 +128,7 @@ August 2014. The corresponding times are in `after_time.txt`.
 | Receiver orientation | Optimally oriented planes (`optimal_type = 2`) |
 | Regional stress axes (azimuth / plunge) | Most compressive 130.60° / 4.63°, intermediate 16° / 79°, least compressive 221.41° / 9.96° |
 | Friction / Skempton coefficient | 0.6 / 0.75 |
-| Static library | Source depths 1–20 km (0.5 km), distances 0.25–150 km (0.25 km) |
+| Static library | Source depths 0.5–20 km (0.5 km), distances 0–150 km (0.25 km) |
 | Dynamic grid in the INI (QSEIS2027) | Source depths 1–20 km and receiver depths 0.25–20.25 km (0.5 km), distances 0.25–150 km (0.25 km) |
 | Time sampling | STF and CFS at 0.125 s, 1,024 CFS samples (0–127.875 s) |
 
@@ -142,11 +144,9 @@ to the trace of the earthquake stress change divided by three. The
 indices 1 and 2 on these output files identify receiver orientations,
 independent of the two source plane numbers. See [stress conventions](../conventions.md).
 
-Receiver depths in the library are 0.25, 0.75, … km. The static reader
-takes the nearest depth, **4.75 km**, for the requested 5 km. Dynamic
-synthesis interpolates between 4.75 and 5.25 km. Some patches of both planes
-are shallower than the 1 km library limit. Their queries use the 1 km
-boundary.
+For a receiver at 5 km, both static and dynamic synthesis interpolate between **4.75 and 5.25 km**. The static grid extends to 0.5 km source depth to include the shallowest patches. The dynamic grid retains its 1 km upper boundary for shallower sources.
+
+In 4.0.1, EDSTAT2027 gives static ΔCFS from **−3.916 to +5.754 MPa** across the 1,681 receivers. The historical 4.0.0 static map used the nearest receiver depth of 4.75 km.
 
 For this geometry, the runner selects 23 source depths, two receiver
 depths and three groups of 100 distances from 0.25 to 75 km, giving

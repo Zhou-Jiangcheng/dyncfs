@@ -9,22 +9,19 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from pygrnwang import create_qssp2027_bulk as qssp
-from pygrnwang.create_qseis2027_bulk import check_grnlib_qseis2027
-from pygrnwang.create_qssp2027_bulk import check_grnlib_qssp2027
-from pygrnwang.geo import d2km
-from pygrnwang.read_qseis2027 import seek_qseis2027
-from pygrnwang.read_qssp2027 import seek_basis_qssp2027, seek_qssp2027
-from pygrnwang.utils import read_tpts_table
+from pygrnwz import create_qssp2027_bulk as qssp
+from pygrnwz.create_qseis2027_bulk import check_grnlib_qseis2027
+from pygrnwz.create_qssp2027_bulk import check_grnlib_qssp2027
+from pygrnwz.geo import d2km
+from pygrnwz.read_qseis2027 import seek_qseis2027
+from pygrnwz.read_qssp2027 import seek_basis_qssp2027, seek_qssp2027
+from pygrnwz.utils import read_tpts_table
 
 from dyncfs import cfs_dynamic as dynamic
 from dyncfs.configuration import CfsConfig
 
 
 ROOT = Path(__file__).resolve().parents[1]
-requires_harmonic_controls = unittest.skipUnless(
-    hasattr(dynamic._qssp_inputs, "resolve_harmonic_tolerance"), "requires adaptive pygrnwang"
-)
 
 
 class MigrationTests(unittest.TestCase):
@@ -51,22 +48,18 @@ class MigrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "sampling interval"):
                 dynamic._load_green_info(cfg)
 
-    def test_fixed_inputs_remain_compatible_with_older_pygrnwang(self):
+    def test_qssp_tolerance_matches_the_2027_builder(self):
         cfg = CfsConfig()
         cfg.use_spherical = True
         cfg.set_default()
-        with patch.object(dynamic._qssp_inputs, "resolve_harmonic_tolerance", None, create=True):
-            with self.assertRaisesRegex(RuntimeError, "harmonic_tolerance"):
-                dynamic._qssp_controls(cfg)
-            cfg.max_slowness, cfg.min_harmonic, cfg.max_harmonic = 0.3, 60, 800
-            self.assertEqual(dynamic._qssp_controls(cfg), dict(
-                max_slowness=0.3, min_harmonic=60, max_harmonic=800
-            ))
-            cfg.harmonic_tolerance = 1e-4
-            with self.assertRaisesRegex(RuntimeError, "harmonic_tolerance"):
-                dynamic._qssp_controls(cfg)
+        self.assertEqual(dynamic._qssp_controls(cfg)["harmonic_tolerance"], 1e-4)
+        cfg.max_slowness, cfg.min_harmonic, cfg.max_harmonic = 0.3, 60, 800
+        self.assertEqual(dynamic._qssp_controls(cfg), dict(
+            max_slowness=0.3, min_harmonic=60, max_harmonic=800, harmonic_tolerance=0.0
+        ))
+        cfg.harmonic_tolerance = 1e-4
+        self.assertEqual(dynamic._qssp_controls(cfg)["harmonic_tolerance"], 1e-4)
 
-    @requires_harmonic_controls
     def test_automatic_qssp_input_and_library_matching(self):
         with TemporaryDirectory() as tmp:
             ini = configparser.ConfigParser()
@@ -80,7 +73,7 @@ class MigrationTests(unittest.TestCase):
             cfg = CfsConfig()
             cfg.read_config(str(path))
             self.assertEqual((cfg.max_slowness, cfg.min_harmonic, cfg.max_harmonic), (0, 0, 0))
-            # Exercise the real pygrnwang input writer. Skip TauP and the native solve.
+            # Exercise the real pygrnwz input writer. Skip TauP and the native solve.
             with patch.object(qssp, "taup_create_npz_file"), patch.object(
                 qssp, "create_tpts_table"
             ), patch.object(dynamic, "create_grnlib_qssp2027_parallel"):
@@ -98,7 +91,6 @@ class MigrationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "harmonic_tolerance"):
                 dynamic._load_green_info(cfg)
 
-    @requires_harmonic_controls
     def test_custom_qssp_and_legacy_manual_library(self):
         with TemporaryDirectory() as tmp:
             ini = configparser.ConfigParser()
@@ -162,12 +154,9 @@ class NativeStressTests(unittest.TestCase):
     def test_spherical(self):
         self.check_solver(True)
 
-    @requires_harmonic_controls
     def test_spherical_auto(self):
         self.check_solver(True, automatic=True)
 
-    @unittest.skipUnless(getattr(dynamic._qssp_inputs, "SPECTRAL_REVISION", 0) >= 3,
-                         "requires equal-depth QSSP2027 synthesis")
     def test_spherical_equal_depth(self):
         # The 7 km receiver contributes half the interpolated stress.
         self.check_solver(True, equal_depth=True)

@@ -28,7 +28,7 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-9)
 print(cfs / 1000, "kPa")
 ```
 
-参考计算得到三个 ΔCFS 约为 −43.84、−13.18、−4.40 Pa。上面代码打印的是 kPa。该检查式适用于本例的 `mu_f=0.4` 和 `B_pore=0`。若 `B_pore` 非零，还要加入[平均应力项](conventions.md)。
+参考计算得到三个 ΔCFS 约为 −32.65、−13.85、−4.58 Pa。上面代码打印的是 kPa。该检查式适用于本例的 `mu_f=0.4` 和 `B_pore=0`。若 `B_pore` 非零，还要加入[平均应力项](conventions.md)。
 
 ## 为接收断层建库和计算
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     compute_static_cfs(config)
 ```
 
-默认配置 `backend = edgrn_edcmp` 下，`create_static_lib` 先调 EDGRN2 生成格林函数表，再运行 EDCMP2 计算应力基元，并将结果转换为二进制文件。请保留 `grn_s/edcmp2_stress.bin`、`grn_s/green_lib_info.json`、`grn_s/noQ.nd` 和相应库文件。`check_finished` 控制建库时是否尝试复用已有计算。
+在 INI 中填写绝对路径。`create_static_lib` 按接收深度建立 EDSTAT2027 FULL 库。省略 `[static]` 节时使用 `edstat2027`，每块子断层取一个积分单元。若旧配置指定了 `edgrn_edcmp`，请修改后端并在新目录中重新建库。旧五基元库使用的归一化方式和文件结构均不同。
 
 `compute_static_cfs` 读取选中的震源面，依次应用滑动量阈值和 STF 截断，查询各震源和接收点组合并叠加应力。得到的 NED 张量存入 `results/static/stress_tensor_plane<n>.npy`，随后按 `optimal_type` 投影为法向应力、剪应力及 ΔCFS。文件编号取决于接收面，见[输出文件](outputs.md)。
 
@@ -58,7 +58,7 @@ if __name__ == "__main__":
 python docs/examples/quickstart.py --prepare-only --output-dir runs/edstat
 ```
 
-在 `runs/edstat/quickstart.ini` 的 `[grn_region]` 中修改以下三个已有参数，再添加 `[static]` 节。其余参数保持不变。9–11 km 的震源深度范围能覆盖倾斜断层细分后靠近上缘和下缘的单元。
+在 `runs/edstat/quickstart.ini` 的 `[grn_region]` 中修改以下三个已有参数，并核对已有的 `[static]` 节。其余参数保持不变。9–11 km 的震源深度范围能覆盖倾斜断层细分后靠近上缘和下缘的单元。
 
 ```ini
 [grn_region]
@@ -78,18 +78,18 @@ n_dip = 1
 dyncfs --config runs/edstat/quickstart.ini --create-static-lib --compute-static-cfs
 ```
 
-`results/static/cfs_static_plane1.csv` 中 30、60、90 km 处的 ΔCFS 约为 **−44.29、−13.23 和 −4.44 Pa**。本例与默认算例使用的格林函数网格、插值和正则化方式均有差别，不能单靠两组结果之差判断求解器精度。
+`results/static/cfs_static_plane1.csv` 中 30、60、90 km 处的 ΔCFS 约为 **−44.29、−13.23 和 −4.44 Pa**。加密后的网格直接采样这三个震中距，快速入门的粗网格需要在距离节点间插值。可继续加密网格检查收敛性。
 
-接收深度 5 km 的 FULL 库位于 `runs/edstat/grn_s/edstat2027/5.00/`。六张 float32 表 `mss.npy`、`mds.npy`、`mcl.npy`、`iso.npy`、`fz.npy`、`fx.npy` 共用 `edstat2027.json` 表头。请同时保留 `dyncfs.json`。复用前程序会核对模型、接收深度、网格、波数采样设置和数组格式。`check_finished=True` 时跳过检查通过的深度目录。目录名按 km 保留两位小数，不同接收深度应对应不同的目录名。默认 EDGRN2/EDCMP2 库的文件结构和归一化方式均不同。
+接收深度 5 km 的 FULL 库位于 `runs/edstat/grn_s/edstat2027/5.00/`。六张 float32 表 `mss.npy`、`mds.npy`、`mcl.npy`、`iso.npy`、`fz.npy`、`fx.npy` 共用 `edstat2027.json` 表头。请同时保留 `dyncfs.json`。复用前程序会核对模型、接收深度、网格、波数采样设置和数组格式。`check_finished=True` 时跳过检查通过的深度目录。目录名按 km 保留两位小数，不同接收深度应对应不同的目录名。
 
-### 用 pygrnwang 核对应力张量
+### 用 pygrnwz 核对应力张量
 
-快速入门的子断层面积为 1 km²，滑动量为 1 m，震源层密度为 2600 kg/m³，横波速度为 3460 m/s。由 $M_0=\rho v_S^2 A D$ 算得标量地震矩为 $3.112616\times10^{16}$ N m。每个子断层只取一个单元时，可将中心坐标传入[有限断层接口](https://zhou-jiangcheng.github.io/pygrnwang/zh/finite-fault.html)。坐标依次为纬度、经度和向下为正的深度，前两项用度，深度用 km。以下代码从输入文件读取与 DynCFS 一致的接收点坐标。
+快速入门的子断层面积为 1 km²，滑动量为 1 m，震源层密度为 2600 kg/m³，横波速度为 3460 m/s。由 $M_0=\rho v_S^2 A D$ 算得标量地震矩为 $3.112616\times10^{16}$ N m。每个子断层只取一个单元时，可将中心坐标传入[有限断层接口](https://zhou-jiangcheng.github.io/pygrnwz/zh/finite-fault.html)。坐标依次为纬度、经度和向下为正的深度，前两项用度，深度用 km。以下代码从输入文件读取与 DynCFS 一致的接收点坐标。
 
 ```python
 from pathlib import Path
 import numpy as np
-from pygrnwang.finite_fault import synthesize_finite_fault
+from pygrnwz.finite_fault import synthesize_finite_fault
 
 root = Path("runs/edstat")
 stations = np.loadtxt(root / "input/obs_plane1.csv", delimiter=",", ndmin=2)
@@ -105,13 +105,13 @@ saved = np.load(root / "results/static/stress_tensor_plane1.npy")
 np.testing.assert_allclose(ned, saved, rtol=2e-5, atol=1e-5)
 ```
 
-静态结果没有时间轴。单点应力为六分量向量，本例三个接收点得到 $3\times6$ 矩阵，单位 Pa。统一接口按东、北、上坐标系返回 EE、EN、EU、NN、NU、UU。DynCFS 按北、东、下坐标系保存 NN、NE、ND、EE、ED、DD。竖直方向反转时两个竖直剪应力分量均要变号。直接调用 EDSTAT2027 读取器时另有[原生分量顺序](https://zhou-jiangcheng.github.io/pygrnwang/zh/edstat2027.html)。
+静态结果没有时间轴。单点应力为六分量向量，本例三个接收点得到 $3\times6$ 矩阵，单位 Pa。统一接口按东、北、上坐标系返回 EE、EN、EU、NN、NU、UU。DynCFS 按北、东、下坐标系保存 NN、NE、ND、EE、ED、DD。竖直方向反转时两个竖直剪应力分量均要变号。直接调用 EDSTAT2027 读取器时另有[原生分量顺序](https://zhou-jiangcheng.github.io/pygrnwz/zh/edstat2027.html)。
 
 ### 加密断层网格
 
 把同一 INI 中的 `n_strike` 和 `n_dip` 都改为 2，运行 `dyncfs --config runs/edstat/quickstart.ini --compute-static-cfs` 即可复用已有库。逐次加倍两个方向的单元数并比较结果。每次计算输出文件名相同，重算前请保存上一次的数组。
 
-DynCFS 从震源文件读取子断层中心。直接向 pygrnwang 传入矩形源时，可用 `center` 指定中心，或用 `top` 指定上边缘起点。设沿走向和下倾方向的长度为 $L,W$，单位 km，滑动量为 $D$，单位 m，两个方向的单元数为 $n_s,n_d$。从零开始编号，各单元中心相对于上边缘起点的坐标及地震矩为
+DynCFS 从震源文件读取子断层中心。直接向 pygrnwz 传入矩形源时，可用 `center` 指定中心，或用 `top` 指定上边缘起点。设沿走向和下倾方向的长度为 $L,W$，单位 km，滑动量为 $D$，单位 m，两个方向的单元数为 $n_s,n_d$。从零开始编号，各单元中心相对于上边缘起点的坐标及地震矩为
 
 $$
 \begin{aligned}
@@ -155,6 +155,6 @@ if __name__ == "__main__":
 
 ## 复用与均匀半空间
 
-已有兼容库时，可跳过 `create_static_lib`。均匀半空间计算需设置 `default_config=False`、`layered=False` 并用 Pa 指定拉梅参数 `lam` 和 `mu`。EDGRN2/EDCMP2 流程仍包含 EDGRN2 建表步骤。EDSTAT2027 用这两个常数构造均匀模型并建立 FULL 表。[汶川算例](wenchuan.md)对比分层和均匀半空间的静态结果。
+模型、深度网格和采样设置均未改变且表文件完整时，可跳过 `create_static_lib`。计算均匀弹性半空间时，设置 `default_config=False`、`layered=False`，并用 Pa 指定拉梅参数 `lam` 和 `mu`。EDSTAT2027 由这两个参数建立 FULL 表。分层模型与均匀半空间的对比见[汶川算例](wenchuan.md)。
 
-模型、几何或求解设置改变时，请使用新的输出目录。EDGRN2/EDCMP2 流程中，数组大小随震源数与接收点数的乘积增长。先试算较小区域，再扩大网格。
+改变模型、几何或求解设置后，请使用新的输出目录。大网格可先选小区域试算，分别加密格林函数网格和断层网格，核对应力变化及内存占用后再增加 `processes_num`。

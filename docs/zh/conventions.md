@@ -21,7 +21,7 @@ $$
 
 结果数组和 CSV 的应力单位为 **Pa**，除以 $10^6$ 得 MPa。配置文件中的完整构造应力张量用 **MPa**，`read_config` 在读入时将其换算为 Pa。直接调用 Python 应力接口时应传 Pa。
 
-pygrnwang 旋转后的应力采用东、北、上（ENU）顺序 `[EE, EN, EU, NN, NU, UU]`。DynCFS 交换水平轴，并改变竖直剪应力分量的符号。高层动态工作流自动把零频校正用的静态 NED 张量转成 ENU。直接调用合成函数时，传给 `static_stress` 的张量采用 **ENU**。
+pygrnwz 旋转后的应力采用东、北、上（ENU）顺序 `[EE, EN, EU, NN, NU, UU]`。DynCFS 交换水平轴，并改变竖直剪应力分量的符号。高层动态工作流自动把零频校正用的静态 NED 张量转成 ENU。直接调用合成函数时，传给 `static_stress` 的张量采用 **ENU**。
 
 ## 库仑破裂应力变化
 

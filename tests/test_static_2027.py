@@ -10,20 +10,24 @@ import numpy as np
 
 from dyncfs import cfs_static
 from dyncfs.configuration import CfsConfig
-from pygrnwang.wrappers import _get_binary_path
+from pygrnwz.wrappers import _get_binary_path
 
-try:
-    from dyncfs import _edstat
-except ModuleNotFoundError as exc:
-    if exc.name not in ("pygrnwang.edstat2027", "pygrnwang.finite_fault"):
-        raise
-    _edstat = None
+from dyncfs import _edstat
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class StaticConfigurationTests(unittest.TestCase):
+    def test_case_runner_brackets_static_receivers(self):
+        from docs.examples.run_case_studies import bracketing_depths
+
+        grid = [4.25, 4.75, 5.25]
+        self.assertEqual(bracketing_depths([5.], grid), [4.75, 5.25])
+        self.assertEqual(bracketing_depths([4.75], grid), [4.75])
+        with self.assertRaises(ValueError):
+            bracketing_depths([5.5], grid)
+
     def test_backend_is_independent_of_numerical_defaults(self):
         with TemporaryDirectory() as tmp:
             parser = configparser.ConfigParser()
@@ -38,7 +42,22 @@ class StaticConfigurationTests(unittest.TestCase):
                 cfg.read_config(str(p))
                 return cfg
 
-            self.assertEqual(read().static_backend, "edgrn_edcmp")
+            self.assertEqual(read().static_backend, "edstat2027")
+            parser.remove_section("static")
+            self.assertEqual(read().static_backend, "edstat2027")
+            parser["static"] = {"source_depth_range_km": "[0.5, 20]", "distance_range_km": "[0, 150]"}
+            cfg = read()
+            self.assertEqual(cfg.static_source_depth_range, [0.5, 20])
+            self.assertEqual(cfg.static_dist_range, [0, 150])
+            self.assertEqual(cfg.grn_source_depth_range, [10, 11])
+            self.assertEqual(cfg.grn_dist_range, [1, 121])
+            for bounds in ("[10, 1]", "[-1, 2]", "[0]", "1e309", "[1, 1e309]"):
+                parser["static"]["distance_range_km"] = bounds
+                with self.assertRaisesRegex(ValueError, "distance_range_km"):
+                    read()
+            parser["static"] = {"backend": "edgrn_edcmp"}
+            with self.assertRaisesRegex(ValueError, "rebuild the static library"):
+                read()
             parser["static"] = {"backend": "EDSTAT2027", "n_strike": "3", "n_dip": "2"}
             cfg = read()
             self.assertEqual((cfg.static_backend, cfg.static_n_strike, cfg.static_n_dip),
@@ -49,7 +68,6 @@ class StaticConfigurationTests(unittest.TestCase):
                     read()
 
 
-@unittest.skipIf(_edstat is None, "Install pygrnwang with EDSTAT2027")
 class EDSTATTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
@@ -80,6 +98,12 @@ class EDSTATTests(unittest.TestCase):
         cfg.mu_f = .4
         self.source = np.array([[0., 0., 10., 30., 90., -25., 1., 2., .8, 7.e16, 0., 1., 0.]])
         self.receivers = np.array([[0., .04, 2.], [0., .08, 3.], [0., .12, 4.]])
+
+    def test_programmatic_legacy_selection_fails_before_writing(self):
+        self.cfg.static_backend = "edgrn_edcmp"
+        with self.assertRaisesRegex(ValueError, "edstat2027"):
+            cfs_static.create_static_lib(self.cfg)
+        self.assertFalse((self.folder / "edstat2027").exists())
 
     def test_cell_rigidity_and_inactive_patches(self):
         self.cfg.static_n_dip = self.cfg.static_n_strike = 2

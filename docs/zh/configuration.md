@@ -71,7 +71,7 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 | `grn_dist_unit` | 震中距单位 `km` 或 `deg` |
 | `grn_dist_range`、`grn_delta_dist` | 上述单位下的震中距闭区间和步长 |
 
-读入时角距离换算为 km。对于深度范围 `[a, b]` 和步长 `h`，程序先用 `round((b - a) / h + 1)` 计算点数，再用 `linspace` 等间距取点。建议选择能整除区间长度的步长。EDGRN 接受 2–401 个震源深度点和 2–10,000 个距离点。EDGRN2/EDCMP2 使用最近节点。EDSTAT2027 需覆盖每个积分单元中心的源深、距离及参与插值的接收深度。动态计算也要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
+读入时角距离换算为 km。对于深度范围 `[a, b]` 和步长 `h`，程序先用 `round((b - a) / h + 1)` 计算点数，再用 `linspace` 等间距取点。建议选择能整除区间长度的步长。EDSTAT2027 需覆盖每个积分单元中心的源深、距离及参与插值的接收深度。若距离网格从零开始，应避免对源检重合节点赋予非零权重。动态计算也要覆盖参与插值的相邻节点。请检查所有震源与接收点组合的距离，边界留出余量。
 
 程序从上述设置生成静态参数 `static_source_depth_range`、`static_source_delta_depth`、`static_dist_range`、`static_delta_dist`、`static_obs_depth_list` 和动态深度列表 `event_depth_list`、`receiver_depth_list`。改变几何参数时重新读取 INI，以便同步更新派生值。
 
@@ -79,11 +79,13 @@ print(cfg.sampling_num, cfg.time_window, cfg.output_observables)
 
 | `[static]` 可选参数 | 默认值 | 含义 |
 | --- | --- | --- |
-| `backend` | `edgrn_edcmp` | 选择 `edstat2027` 后，每个接收深度使用六张单位响应表合成有限断层应力。 |
+| `backend` | `edstat2027` | 唯一的静态后端。每个接收深度使用六张 FULL 表。旧后端的库需在新目录重建。 |
+| `source_depth_range_km` | `[grn_region]` 的源深范围 | 可单独设置静态源深范围，单位 km，深度步长不变。 |
+| `distance_range_km` | `[grn_region]` 的距离范围 | 可单独设置静态震中距范围，距离步长不变。即使动态距离用度，这一项也以 km 为单位。 |
 | `n_strike` | 1 | 每块子断层沿走向的积分单元数，取正整数。 |
 | `n_dip` | 1 | 每块子断层沿下倾方向的积分单元数，取正整数。 |
 
-即使 `default_config=True`，以上参数也生效。任一单元数大于 1 时须设 `backend = edstat2027`。两个方向均取 1 时，在子断层中心求值。每套 EDSTAT2027 表可含 2–402 个震源深度和 2–10,000 个距离。若只指定一个震源深度或距离，程序会在相应方向向深处或远处补一个步长的节点。单元数决定断层积分的分辨率，与格林函数的采样间距分别设置。用法见 [EDSTAT2027 三接收点算例](static.md)。
+即使 `default_config=True`，以上参数也生效。两个方向均取 1 时，在子断层中心求值。每套 EDSTAT2027 表可含 2–402 个震源深度和 2–10,000 个距离。若只指定一个震源深度或距离，程序会在相应方向向深处或远处补一个步长的节点。单元数决定断层积分的分辨率，与格林函数的采样间距分别设置。用法见 [EDSTAT2027 三接收点算例](static.md)。
 
 ## 采样和并行
 
@@ -136,9 +138,9 @@ output_observables = [0,0,0,0,0,1,0,0,0,0,0]
 
 - 前三项可独立设为 0，表示自动估算对应参数。正的 `max_slowness` 单位为 s/km。两个球谐度参数均为整数。正的 `min_harmonic` 限定低频球谐度的搜索范围，最终截断值可能高于或低于这个数。若 `max_harmonic` 为正，则它限制计算的最高球谐度，且不得小于 `max(12, min_harmonic)`。
 - 省略容差时，只要前三项中有一项为 0，容差就取 `1e-4`。三项均为正且省略容差时，沿用原有固定截断方案。显式设置 `harmonic_tolerance=0` 可关闭自适应截断，取 0 与 1 之间的值可开启。
-- 容差控制的是频谱截断误差估计。请用更严格的设置复算，对比带符号的应力与 ΔCFS 时程，尤其要核对近源或震源与接收点同深度的结果。详见[截断误差对 ΔCFS 的影响](derivation.md)和 [QSSP2027 数学推导](https://zhou-jiangcheng.github.io/pygrnwang/zh/qssp2027-derivation.html)。
+- 容差控制的是频谱截断误差估计。请用更严格的设置复算，对比带符号的应力与 ΔCFS 时程，尤其要核对近源或震源与接收点同深度的结果。详见[截断误差对 ΔCFS 的影响](derivation.md)和 [QSSP2027 数学推导](https://zhou-jiangcheng.github.io/pygrnwz/zh/qssp2027-derivation.html)。
 
-请同时更新 pygrnwang 并重新编译 QSSP2027。自动估算、自适应截断或点源与接收点同深度时，新版 pygrnwang 要求 `qssp2027.log` 包含 `QSSP2027 spectral revision 3`。读取受影响的旧库时，DynCFS 会发出警告。自动估算或自适应截断的频谱和波形需要重算。固定截断且容差为零时，可复用兼容的径向谱，重新合成点源同深度波形。新库元数据中的 `spectral_revision` 会使旧应力缓存失效。
+请同时更新 pygrnwz 并重新编译 QSSP2027。自动估算、自适应截断或点源与接收点同深度时，新版 pygrnwz 要求 `qssp2027.log` 包含 `QSSP2027 spectral revision 3`。读取受影响的旧库时，DynCFS 会发出警告。自动估算或自适应截断的频谱和波形需要重算。固定截断且容差为零时，可复用兼容的径向谱，重新合成点源同深度波形。新库元数据中的 `spectral_revision` 会使旧应力缓存失效。
 
 每批的 `qssp2027.log` 位于该批第一个接收深度的频谱目录中。例如震源深度为 10 km、该批第一个接收深度为 5 km 时，日志在 `path_output` 下的 `grn_d/qssp/GreenSpec/10.00/5.00/qssp2027.log`。日志中出现 `harmonic tolerance unmet` 表示部分频率的频谱虽已写入，但未通过截断检验。此时应核对拐点过滤设置，必要时提高上限，复算对比后再使用这些波形。
 
@@ -150,7 +152,7 @@ output_observables = [0,0,0,0,0,1,0,0,0,0,0]
 
 ```{literalinclude} ../../examples/wenchuan/wenchuan.ini
 :language: ini
-:lines: 179,188,193,200-201,205,215,220,225,231,243,252,259,265,273,279,287,292,299,303,312-314,320-321,327-328,337-338,343
+:lines: 179-180,182-184,193,198,205-206,210,220,225,230,236,248,257,264,270,278,284,292,297,304,308,317-319,325-326,332-333,342-343,348
 ```
 
 进一步阅读[动态应力与零频校正](dynamic.md)和[并行计算与复用](parallel.md)。

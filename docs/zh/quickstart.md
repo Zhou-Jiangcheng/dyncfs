@@ -10,19 +10,19 @@ python docs/examples/quickstart.py --output-dir runs/static
 
 一个 1 km × 1 km 的子断层位于 10 km 深度，滑动量为 1 m，走向、倾角和滑动角分别为 30°、45° 和 90°。三个接收点位于震源正东方，震中距分别为 30、60 和 90 km，深度均为 5 km，接收面机制与震源相同。
 
-脚本复制汶川算例中的地球模型，把绝对路径写入 `runs/static/quickstart.ini`，再调用 EDGRN2 和 EDCMP2 建库并计算应力。源深度取 10 和 11 km，接收深度取 5 km，距离从 1 到 121 km，间隔 10 km。EDGRN2 需要至少两个源深度。
+脚本复制汶川算例中的地球模型，把绝对路径写入 `runs/static/quickstart.ini`，再调用 EDSTAT2027 建立 FULL 库并合成应力。源深度取 10 和 11 km，接收深度取 5 km，距离从 1 到 121 km，间隔 10 km。例如，震中距 30 km 的接收点使用 21 和 31 km 两个节点的响应插值。
 
 | `runs/static/` 下的文件 | 检查内容 |
 |---|---|
 | `input/source_plane1.csv`、`input/obs_plane1.csv`、`input/model.nd` | 一个子断层、三个接收点和分层模型 |
-| `grn_s/green_lib_info.json` | 建库范围与模型 |
+| `grn_s/edstat2027/5.00/` | 5 km 接收深度的六张 float32 表，以及 `edstat2027.json` 和 `dyncfs.json` |
 | `results/static/stress_tensor_plane1.npy` | 3 行，每行 6 个 NED 应力分量，单位 Pa |
 | `results/static/cfs_static_plane1.csv` | 3 行，每个接收点一个 ΔCFS，单位 Pa |
 | `static_cfs.png`、`summary.json` | 应力图使用 kPa，数值摘要使用 Pa |
 
 ## 2. 核对应力正负号和单位
 
-本例 `mu_f=0.4`，`B_pore=0`，法向应力以张性为正。三个接收点的 ΔCFS 应接近 **−43.84、−13.18、−4.40 Pa**。可用以下代码从法向和剪应力独立复核。
+本例 `mu_f=0.4`，`B_pore=0`，法向应力以张性为正。三个接收点的 ΔCFS 应接近 **−32.65、−13.85、−4.58 Pa**。可用以下代码从法向和剪应力独立复核。
 
 ```python
 from pathlib import Path

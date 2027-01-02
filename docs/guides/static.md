@@ -29,7 +29,7 @@ np.testing.assert_allclose(cfs, shear + 0.4 * normal, atol=1e-9)
 print(cfs / 1000, "kPa")
 ```
 
-A reference run gave approximately −43.84, −13.18 and −4.40 **Pa**
+A reference run gave approximately −32.65, −13.85 and −4.58 **Pa**
 at 30, 60 and 90 km, respectively. The printed values above are in kPa.
 The identity uses this example's `mu_f=0.4` and `B_pore=0`. For nonzero
 `B_pore`, include the [mean stress term](../conventions.md).
@@ -51,9 +51,7 @@ if __name__ == "__main__":
     compute_static_cfs(config)
 ```
 
-Use absolute paths inside the INI. With the default `backend = edgrn_edcmp`, `create_static_lib` runs EDGRN and EDCMP and converts the stress responses to binary form. Keep `grn_s/edcmp2_stress.bin`,
-`grn_s/green_lib_info.json` and `grn_s/noQ.nd` with the library.
-`check_finished` is passed to the backend runners.
+Use absolute paths in the INI. `create_static_lib` builds EDSTAT2027 FULL tables for each receiver depth. An omitted `[static]` section selects `edstat2027` with one cell per patch. If the INI still names `edgrn_edcmp`, change the backend and use a new output directory. The five-mechanism library has a different normalization and layout.
 
 `compute_static_cfs` reads the selected patches, applies slip/STF
 truncation, queries all source–receiver pairs and sums their tensors.
@@ -68,7 +66,7 @@ For a separate three-receiver run, prepare the input files from the DynCFS repos
 python docs/examples/quickstart.py --prepare-only --output-dir runs/edstat
 ```
 
-In `runs/edstat/quickstart.ini`, edit three existing keys in `[grn_region]` and add the `[static]` section. Keep all other entries. The 9–11 km interval includes the upper and lower parts of the dipping patch, even when it is subdivided.
+In `runs/edstat/quickstart.ini`, edit the three keys shown below in `[grn_region]` and check the existing `[static]` section. Keep all other entries. The 9–11 km interval includes the upper and lower parts of the dipping patch, even when it is subdivided.
 
 ```ini
 [grn_region]
@@ -88,18 +86,18 @@ Build and apply the library from the same working directory.
 dyncfs --config runs/edstat/quickstart.ini --create-static-lib --compute-static-cfs
 ```
 
-The resulting `results/static/cfs_static_plane1.csv` contains approximately **−44.29, −13.23 and −4.44 Pa** at 30, 60 and 90 km. This run and the default example use different Green-function grids, interpolation and regularization. Their difference alone does not measure solver accuracy.
+The resulting `results/static/cfs_static_plane1.csv` contains approximately **−44.29, −13.23 and −4.44 Pa** at 30, 60 and 90 km. The refined grid samples all three distances directly. The quickstart grid interpolates at each station. Refine the grid again to test convergence.
 
-The FULL library for receivers at 5 km is in `runs/edstat/grn_s/edstat2027/5.00/`. The six float32 arrays `mss.npy`, `mds.npy`, `mcl.npy`, `iso.npy`, `fz.npy` and `fx.npy` share an `edstat2027.json` header. Keep `dyncfs.json` alongside them. DynCFS validates the model, depth, grid, sampling settings and array layout before reuse. With `check_finished=True`, the builder skips compatible depth folders. Depth names use km to two decimal places, so distinct model depths must yield distinct names. The default EDGRN2/EDCMP2 library has a different layout and uses a different normalization.
+The FULL library for receivers at 5 km is in `runs/edstat/grn_s/edstat2027/5.00/`. The six float32 arrays `mss.npy`, `mds.npy`, `mcl.npy`, `iso.npy`, `fz.npy` and `fx.npy` share an `edstat2027.json` header. Keep `dyncfs.json` alongside them. DynCFS validates the model, depth, grid, sampling settings and array layout before reuse. With `check_finished=True`, the builder skips compatible depth folders. Depth names use km to two decimal places, so distinct model depths must yield distinct names.
 
-### Check the tensor with pygrnwang
+### Check the tensor with pygrnwz
 
-The quickstart source occupies 1 km², slips by 1 m and lies in material with density 2600 kg/m³ and S speed 3460 m/s. Using $M_0=\rho v_S^2 A D$ gives a scalar moment of $3.112616\times10^{16}$ N m. With one cell per patch, pass its center to the [finite-fault reader](https://zhou-jiangcheng.github.io/pygrnwang/backends/finite-fault.html). Coordinates are latitude and longitude in degrees followed by positive-down depth in km. Read the same station coordinates used by DynCFS.
+The quickstart source occupies 1 km², slips by 1 m and lies in material with density 2600 kg/m³ and S speed 3460 m/s. Using $M_0=\rho v_S^2 A D$ gives a scalar moment of $3.112616\times10^{16}$ N m. With one cell per patch, pass its center to the [finite-fault reader](https://zhou-jiangcheng.github.io/pygrnwz/backends/finite-fault.html). Coordinates are latitude and longitude in degrees followed by positive-down depth in km. Read the same station coordinates used by DynCFS.
 
 ```python
 from pathlib import Path
 import numpy as np
-from pygrnwang.finite_fault import synthesize_finite_fault
+from pygrnwz.finite_fault import synthesize_finite_fault
 
 root = Path("runs/edstat")
 stations = np.loadtxt(root / "input/obs_plane1.csv", delimiter=",", ndmin=2)
@@ -115,13 +113,13 @@ saved = np.load(root / "results/static/stress_tensor_plane1.npy")
 np.testing.assert_allclose(ned, saved, rtol=2e-5, atol=1e-5)
 ```
 
-The static result has no time axis. A single receiver gives a six-component stress vector, and the three receivers above give a $3\times6$ matrix in Pa. The shared reader returns ENU components in order EE, EN, EU, NN, NU, UU. DynCFS stores NN, NE, ND, EE, ED, DD. Reversing the vertical axis changes both vertical shear signs. The direct EDSTAT2027 reader has its own [native order](https://zhou-jiangcheng.github.io/pygrnwang/backends/edstat2027.html).
+The static result has no time axis. A single receiver gives a six-component stress vector, and the three receivers above give a $3\times6$ matrix in Pa. The shared reader returns ENU components in order EE, EN, EU, NN, NU, UU. DynCFS stores NN, NE, ND, EE, ED, DD. Reversing the vertical axis changes both vertical shear signs. The direct EDSTAT2027 reader has its own [native order](https://zhou-jiangcheng.github.io/pygrnwz/backends/edstat2027.html).
 
 ### Refine the source
 
 Set `n_strike = 2` and `n_dip = 2` in the same INI, then run `dyncfs --config runs/edstat/quickstart.ini --compute-static-cfs` to reuse the library. Compare the saved results after successively doubling both counts. The output filenames stay the same, so save the earlier arrays before repeating the calculation.
 
-DynCFS reads patch centers. For a rectangular source passed directly to pygrnwang, give either its `center` or the starting corner `top` on the upper edge. The lengths along strike and down dip are in km. For a patch of dimensions $L,W$ km and slip $D$ m, let $n_s,n_d$ count cells along strike and down dip. With zero-based indices, the midpoint coordinates measured from that corner and the moment of a cell are
+DynCFS reads patch centers. For a rectangular source passed directly to pygrnwz, give either its `center` or the starting corner `top` on the upper edge. The lengths along strike and down dip are in km. For a patch of dimensions $L,W$ km and slip $D$ m, let $n_s,n_d$ count cells along strike and down dip. With zero-based indices, the midpoint coordinates measured from that corner and the moment of a cell are
 
 $$
 \begin{aligned}
@@ -179,12 +177,9 @@ The direct grid function accepts an explicit depth independently of
 ## Reuse and half-space calculations
 
 Skip `create_static_lib` when using an unchanged compatible library.
-For homogeneous half-space EDCMP, set `default_config=False`,
-`layered=False`, and Lamé `lam`/`mu` in Pa. That workflow still includes the EDGRN preparation stage. For a uniform material with EDSTAT2027, the same constants define a homogeneous model for the FULL tables.
+For a uniform elastic half-space, set `default_config=False`, `layered=False` and supply `lam` and `mu` in Pa. EDSTAT2027 then builds the FULL tables from these Lamé parameters.
 The [Wenchuan example](../cases/wenchuan.md) compares a half-space and a
 layered static map.
 
 Use a new output directory after changing model, geometry or solver settings.
-The EDGRN2/EDCMP2 workflow allocates arrays proportional to the number of
-source–receiver pairs, including the final bulk stress array. Geometry
-chunking does not bound the memory of the complete static workflow.
+For large grids, start with a small area. Compare results as you refine the library and the fault mesh, and check memory use before increasing `processes_num`.

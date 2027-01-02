@@ -9,7 +9,31 @@ import numpy as np
 import pandas as pd
 
 from .utils import bool2int
-from pygrnwang.geo import d2km, geographic_centroid
+from pygrnwz.geo import d2km, geographic_centroid
+
+
+def _check_static_backend(backend):
+    if backend != "edstat2027":
+        raise ValueError(
+            f"Unsupported [static] backend {backend!r}. Set backend = edstat2027 "
+            "and rebuild the static library in a new output directory."
+        )
+
+
+def _static_range_km(config, name, default):
+    """Use the common grid bounds unless the static calculation needs its own."""
+    raw = config.get("static", name, fallback=None)
+    if raw is None:
+        return list(default)
+    try:
+        bounds = ast.literal_eval(raw)
+        if isinstance(bounds, (list, tuple)) and len(bounds) == 2:
+            lo, hi = map(float, bounds)
+            if 0 <= lo <= hi and np.isfinite(hi):
+                return [lo, hi]
+    except (SyntaxError, TypeError, ValueError, OverflowError):
+        pass
+    raise ValueError(f"[static] {name} must be [min, max] with 0 <= min <= max in km")
 
 
 class CfsConfig(object):
@@ -68,8 +92,7 @@ class CfsConfig(object):
         self.path_output_results_static: str = None  # type: ignore
         self.path_output_results_dynamic: str = None  # type: ignore
 
-        # Existing INIs use the two-stage dislocation library.
-        self.static_backend = "edgrn_edcmp"
+        self.static_backend = "edstat2027"
         self.static_n_strike = 1
         self.static_n_dip = 1
         self.static_source_depth_range: Union[list[float], np.ndarray] = None  # type: ignore
@@ -81,7 +104,7 @@ class CfsConfig(object):
         # the value in qseis is the same as here
         self.wavenumber_sampling_rate: int = None  # type: ignore
 
-        # edcmp2
+        # Static material model
         # the following variables will be set by func self.set_default()
         self.layered: bool = None  # type: ignore
         self.lam: float = None  # type: ignore
@@ -121,7 +144,7 @@ class CfsConfig(object):
         self.cal_tor: int = None  # type: ignore
         self.min_harmonic: int = None  # type: ignore
         self.max_harmonic: int = None  # type: ignore
-        self.harmonic_tolerance = None  # pygrnwang resolves the mode-dependent default
+        self.harmonic_tolerance = None  # pygrnwz resolves the mode-dependent default
 
         self.default_config: bool = None  # type: ignore
 
@@ -298,21 +321,24 @@ class CfsConfig(object):
                 + 1
             ),
         ).tolist()
-        # Select the static workflow independently of the numerical defaults.
+        # Keep geometry controls active even when numerical defaults are used.
         self.static_backend = config.get(
-            "static", "backend", fallback="edgrn_edcmp"
+            "static", "backend", fallback="edstat2027"
         ).strip().lower()
-        if self.static_backend not in ("edgrn_edcmp", "edstat2027"):
-            raise ValueError("[static] backend must be edgrn_edcmp or edstat2027")
+        _check_static_backend(self.static_backend)
         self.static_n_strike = config.getint("static", "n_strike", fallback=1)
         self.static_n_dip = config.getint("static", "n_dip", fallback=1)
         if min(self.static_n_strike, self.static_n_dip) < 1:
             raise ValueError("[static] n_strike and n_dip must be positive")
-        if self.static_backend != "edstat2027" and max(self.static_n_strike, self.static_n_dip) > 1:
-            raise ValueError("[static] patch subdivision requires backend = edstat2027")
-        self.static_source_depth_range = self.grn_source_depth_range
+        # FULL tables must bracket every subpatch and receiver. Keep any
+        # extension of the static grid independent of dynamic distance groups.
+        self.static_source_depth_range = _static_range_km(
+            config, "source_depth_range_km", self.grn_source_depth_range
+        )
+        self.static_dist_range = _static_range_km(
+            config, "distance_range_km", self.grn_dist_range
+        )
         self.static_source_delta_depth = self.grn_delta_source_depth
-        self.static_dist_range = self.grn_dist_range
         self.static_delta_dist = self.grn_delta_dist
         self.static_obs_depth_list = obs_depth_list
 
@@ -335,11 +361,11 @@ class CfsConfig(object):
         else:
             self.default_config = False
 
-            # edgrn2
+            # EDSTAT2027 quadrature
             self.wavenumber_sampling_rate = int(
                 config["static"]["wavenumber_sampling_rate"]
             )
-            # edcmp2
+            # Static material model
             # the following variables will be set by func self.set_default()
             self.layered = config["static"].getboolean("layered")
             if not self.layered:
@@ -461,14 +487,11 @@ class CfsConfig(object):
         return ref_point, obs_points
 
     def set_default(self):
-        # edgrn2
+        # EDSTAT2027 quadrature
         self.wavenumber_sampling_rate = 12
 
-        # edcmp2
+        # Static material model
         self.layered = True
-        if not self.layered:
-            self.lam = 30516224000
-            self.mu = 33701888000
 
         # both QSEIS2027 and QSSP2027
         self.max_slowness = 0.0 if self.use_spherical else None

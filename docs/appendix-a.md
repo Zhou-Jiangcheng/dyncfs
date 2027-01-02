@@ -157,7 +157,7 @@ Applying (A8) twice gives the integrand at the receiver, before the sum and inte
 \]
 ```
 
-This is the cylindrical expansion for a layered half-space. [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwang/backends/qseis2027-derivation.html) derives the depth propagation. [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html) uses spherical harmonics for propagation. Both provide the physical stress components needed for fault projection.
+This is the cylindrical expansion for a layered half-space. [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwz/backends/qseis2027-derivation.html) derives the depth propagation. [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwz/backends/qssp2027-derivation.html) uses spherical harmonics for propagation. Both provide the physical stress components needed for fault projection.
 
 ## From four source families to any moment tensor
 
@@ -457,10 +457,10 @@ The source basis fixes the sign of each stored response. The following weights m
 
 | Reader | Even weights | Odd weights |
 | --- | --- | --- |
-| [QSEIS2027](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qseis2027.py) | $(A_{\rm exp},S_+,D_+,A_{\rm clvd})$ | $(S_-,D_-)$ |
-| [QSSP2027](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qssp2027.py) · `spgrn` | $(A_{\rm exp},S_+,-D_+,A_{\rm clvd})$ | $(-S_-,D_-)$ |
+| [QSEIS2027](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qseis2027.py) | $(A_{\rm exp},S_+,D_+,A_{\rm clvd})$ | $(S_-,D_-)$ |
+| [QSSP2027](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qssp2027.py) · `spgrn` | $(A_{\rm exp},S_+,-D_+,A_{\rm clvd})$ | $(-S_-,D_-)$ |
 
-QSEIS2027 delegates the contraction to the [shared QSEIS reader](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qseis2025.py). In the compact QSSP2027 stress path, [`_spgrn_weights`](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_spgrn2020.py) and [`pack_basis`](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/_qssp2027.py) handle the source-axis convention together. For example, the even DS response is packed as the negative of the native $rt$ response. Its weight $-D_+$ cancels that minus sign.
+The QSEIS2027 reader combines the even and odd terms in `synthesize_rzv` and `synthesize_t`. In the compact QSSP2027 stress path, [`_radiation_weights`](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qssp2027.py) and [`pack_basis`](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/_qssp2027.py) handle the source-axis convention together. For example, the even DS response is packed as the negative of the native $rt$ response. Its weight $-D_+$ cancels that minus sign.
 
 ## Numerical checks without a Green function library
 

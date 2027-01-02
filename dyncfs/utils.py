@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.ndimage import zoom
 
-from pygrnwang.geo import d2km
+from pygrnwz.geo import d2km
 
 
 def spherical_dist_azimuth_km(lat1, lon1, lat2, lon2, r_earth_km=6371):

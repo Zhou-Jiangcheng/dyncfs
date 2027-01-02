@@ -1,8 +1,15 @@
 # Version changes and existing calculations
 
+## 4.0.1
+
+- [Install DynCFS with `pygrnwz>=4.0.1`](installation.md). The Python imports and native solver commands now use the same package.
+- [Static stress](guides/static.md) uses EDSTAT2027 FULL tables exclusively. Remove the old `backend` entry or set it to `edstat2027`. Build a new library in an empty directory. The solver interpolates in source depth and distance, and DynCFS interpolates between receiver depths.
+- The optional `[static]` bounds `source_depth_range_km` and `distance_range_km` extend static coverage independently of the dynamic grid. Cover the centers of all integration cells.
+- Keep `use_spherical=False` for QSEIS2027 or set it to `True` for QSSP2027. Rebuild pre-2027 libraries before computing stress.
+
 ## 4.0.0
 
-Install [pygrnwang 4.0.0 or later](installation.md). The [EDSTAT2027 option](guides/static.md) uses the same finite-fault source geometry as the QSEIS2027 and QSSP2027 readers in pygrnwang. Use a new static library when switching backends. Existing INI files continue to use EDGRN2/EDCMP2. For dynamic calculations, keep the existing `use_spherical` setting and rebuild the library in a new output directory.
+Version 4.0.0 introduced [EDSTAT2027](guides/static.md) as an option alongside the EDGRN2/EDCMP2 default. Its finite-fault geometry matched that of the QSEIS2027 and QSSP2027 readers.
 
 | `use_spherical` | Solver | Library directory | `backend` in `green_lib_info.json` |
 |---|---|---|---|
@@ -12,7 +19,7 @@ Install [pygrnwang 4.0.0 or later](installation.md). The [EDSTAT2027 option](gui
 Both solvers share calculations across receiver depths and write `float32` binary waveforms directly. QSSP2027 stores 20 independent stress traces per source depth, receiver depth and distance. Adjust the optional [receiver depth batch size](configuration.md) to limit memory use.
 
 QSSP2027 now defaults to automatic slowness and degree estimates with a
-spectral tolerance of `1e-4`. Both pygrnwang and the QSSP2027 executable
+spectral tolerance of `1e-4`. Both the Python interface and the QSSP2027 executable
 must support `harmonic_tolerance`. To read a fixed QSSP2027 library, provide its original
 three positive [spectral settings](configuration.md) and leave
 `harmonic_tolerance` unset. To switch to adaptive truncation, rebuild it in a
@@ -27,7 +34,7 @@ The weights and stress samples are preserved.
 
 ## 3.1.1
 
-This release used pygrnwang 3.1.1 or later. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
+This release used version 3.1.1 or later of the original Green’s function package. Start in a new output directory whenever you need to rebuild a library. Keep the original input, configuration and result files together for comparison.
 
 ### Decide what to recompute
 
@@ -46,4 +53,4 @@ Zero-moment patches and zero-integral source time functions do not contribute to
 
 For optimized rake, unresolved shear uses the strike direction. Repeated receiver filenames within a batch are separated by input row. Coulomb3 output uses the same local origin and longitude scale for the fault and receiver grid. Plotting now handles one-cell dimensions, all-zero fields and nested patch sizes.
 
-See the [validation record](validation.md) for observed changes in Wenchuan and Ludian and the [backend notes](https://zhou-jiangcheng.github.io/pygrnwang/changelog.html) for native library compatibility.
+See the [validation record](validation.md) for differences in Wenchuan and Ludian. For current solver changes, see the [pygrnwz changelog](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/CHANGELOG.md).

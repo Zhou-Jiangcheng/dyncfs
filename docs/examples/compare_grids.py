@@ -65,7 +65,7 @@ def compare(reference, current, *, dynamic_only=False):
     times["total"] = np.sum(list(times.values()), axis=0).tolist()
     result = {
         "case": runs[0]["case"],
-        "versions_old_new": [{k: r[k] for k in ("dyncfs", "pygrnwang", "python")} for r in runs],
+        "versions_old_new": [{k: r.get(k) for k in ("dyncfs", "pygrnwz", "python")} for r in runs],
         "processes": runs[0]["processes"],
         "seconds_old_new": times,
         "speedup_old_over_new": {k: a / b for k, (a, b) in times.items()},

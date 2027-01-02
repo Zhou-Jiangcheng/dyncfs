@@ -15,7 +15,7 @@ $$
  w_{z_s,a}w_{z_r,b}w_{R,c}\,\mathbf K_{j,abc}(t).
 $$
 
-The weights sum to one because each pair does. At an exact node only that node contributes. In `_interpolated_stress` a usable pre-P interval also allows removal of the component means before weighting. The underlying wave equations are derived for [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwang/backends/qseis2027-derivation.html) and [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html).
+The weights sum to one because each pair does. At an exact node only that node contributes. In `_interpolated_stress` a usable pre-P interval also allows removal of the component means before weighting. The underlying wave equations are derived for [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwz/backends/qseis2027-derivation.html) and [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwz/backends/qssp2027-derivation.html).
 
 Resample the source time function $s_j$ to the output interval $\Delta t$. Leading zeros carry the rupture delay. Normalize the moment rate so its discrete integral equals $M_{0j}$ and convolve component by component. Before optional corrections, the earthquake perturbation is
 

@@ -5,6 +5,8 @@ earthquake? Compare the dynamic stress history at 102 receivers with a
 sequence of quasi-static calculations. A separate calculation uses all
 five source planes to map static stress at 15 km depth.
 
+The commands below use DynCFS 4.0.1 and pygrnwz 4.0.1. The published example figures and timings on this page are from DynCFS 4.0.0 with EDGRN2/EDCMP2 for static stress. Use the [4.0.1 checks](../validation.md) for the current EDSTAT2027 workflow.
+
 ## Run the calculation
 
 Use the [installed environment](../installation.md) and the **DynCFS
@@ -20,13 +22,13 @@ python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wench
 python docs/examples/run_case_studies.py --case wenchuan --output-dir runs/wenchuan --processes 4 --stage dynamic
 ```
 
-1. **Static** builds EDGRN2/EDCMP2 libraries, evaluates the plane and
+1. **Static** builds EDSTAT2027 FULL libraries, evaluates the plane and
    computes both maps. For a smaller map, add `--map-spacing 0.05` to
    **all three** commands in a separate directory. This gives 121 × 121
    map points and leaves the plane at 17 × 6.
 2. **Dynamic library** builds QSEIS2027 stress kernels and travel-time
    tables. For TauP use a JDK with `java` and `javac` on PATH. Without a
-   JDK, pygrnwang can use ObsPy.
+   JDK, pygrnwz can use ObsPy.
 3. **Dynamic** reads the library and computes all 1,024 samples per
    receiver. To calculate just the dynamic history, run steps 2 and 3.
 
@@ -35,7 +37,7 @@ memory. QSEIS2027 budgets 1.4 GiB per worker when scheduling jobs. Actual
 use depends on the depth batch and sample count. Leave memory for Python
 and the operating system and several GB of disk for libraries and results.
 
-With 20 workers, DynCFS and pygrnwang 4.0.0 took **505.2 s** for the
+The 4.0.0 run with 20 workers took **505.2 s** for the
 static stage, **1,802.9 s** to build a fresh dynamic library
 and **11.2 s** for dynamic synthesis. The static calculation and dynamic
 library build ran concurrently. See [validation](../validation.md) for the
@@ -149,6 +151,8 @@ Quasi-static CFS at positive integer time *t* in seconds uses the
 first `cut_stf = 2t` STF samples (`cut_stf = 0` means the final slip).
 Dynamic CFS includes the transient seismic waves.
 
+EDSTAT2027 gives final static ΔCFS from **−4.240 to +4.278 MPa** on the 102 receivers in 4.0.1. The figure and threshold counts below refer to 4.0.0.
+
 ![Quasi-static CFS, dynamic CFS and receiver-plane slip rate on plane 5, 16–28 s](../_static/cases/wenchuan-plane-rerun.png)
 
 Each row shows one time between 16 and 28 s. The two CFS columns share the
@@ -176,8 +180,10 @@ at 18 s. Final static ΔCFS on plane 5 ranges from −5.577 to +3.914 MPa.
 | Receivers | 15 km depth, latitude 28.5–34.5°, longitude 101–107°, 0.01° spacing (601 × 601 points) |
 | Receiver mechanism | Strike 223°, dip 47°, rake 131° |
 | Friction / Skempton coefficient | 0.4 / 0 |
-| Static libraries | Source depths 0–30 km (1 km), distances 0–1000 km (1 km), receiver depth 15 km |
+| Static libraries | Source depths 0.5–30.5 km (1 km), distances 0–720 km (1 km), receiver depth 15 km |
 | Half-space elasticity | λ = 25.21168 GPa, μ = 31.12616 GPa |
+
+The source-depth nodes straddle 15 km so the zero-distance column avoids a coincident source and receiver. The maximum distance to a grid corner is about 697 km. The 720 km table covers the map. Check far-field decay again if you change the grid or wavenumber sampling. The following maps show the 4.0.0 calculation.
 
 ![Static CFS at 15 km in a half-space and a layered model, and their difference](../_static/cases/wenchuan-static-rerun.png)
 
@@ -204,6 +210,6 @@ the ranges in the INI.
 
 Run the standalone scripts from `examples/wenchuan/` so the relative paths
 in `wenchuan.ini` resolve correctly. Some scripts require existing libraries.
-The standalone map scripts use 0.05° spacing. To reproduce the 0.01° maps above, use the commands on this page.
+The standalone map scripts use 0.05° spacing. To compute maps on the same 0.01° grid, use the commands on this page.
 For your own inputs see [configuration](../configuration.md) and
 [output conventions](../guides/outputs.md).

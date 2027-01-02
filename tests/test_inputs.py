@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-from pygrnwang.geo import d2km
+from pygrnwz.geo import d2km
 
 from dyncfs.convert_input_format import (
     convert_fsp2source_csvs,

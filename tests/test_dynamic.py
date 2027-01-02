@@ -6,7 +6,7 @@ import warnings
 from unittest.mock import mock_open, patch
 
 import numpy as np
-from pygrnwang import read_qssp2027
+from pygrnwz import read_qssp2027
 
 from dyncfs import cfs_dynamic as dynamic
 from dyncfs.configuration import CfsConfig

@@ -54,7 +54,7 @@ library or result directory.
 
 The CLI selects sequential synthesis for 1 process. Calling an explicitly
 parallel Python function still uses the parallel path even with a count of 1.
-Static library parallelism is implemented by the companion backend runners.
+DynCFS runs one EDSTAT2027 process per receiver depth, up to `processes_num` processes at a time.
 
 ## Cache behavior
 

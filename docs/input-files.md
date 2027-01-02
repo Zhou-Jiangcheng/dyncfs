@@ -101,7 +101,7 @@ Count numeric rows in `earth_model_layer_num`. Include both rows at a
 discontinuity and skip single-word interface labels such as `mantle`.
 
 **Switching to QSSP2027.** The travel-time table uses the full velocity
-profile. For wave propagation, pygrnwang writes only the selected rows
+profile. For wave propagation, pygrnwz writes only the selected rows
 to `qssp2027_model.dat`. If they end above the centre, QSSP2027 extends
 the last row's properties to the centre. When using the full spherical
 model, change the row count in `[input_addition]` and rebuild the library

@@ -48,19 +48,28 @@ def identity(directory, suffix, oop=False):
 
 
 def half_space_far_field(library):
-    """Unit-potency static stress must decay like mu/r^3; 10 is a loose bound."""
-    info=json.loads((library/"green_lib_info.json").read_text())
-    assert info["layered"] is False
-    sd0,sd1=info["grn_source_depth_range"]
-    d0,d1=info["grn_dist_range"]
-    n_sd=int(round((sd1-sd0)/info["grn_source_delta_depth"]))+1
-    dist=np.arange(int(round((d1-d0)/info["grn_delta_dist"]))+1)*info["grn_delta_dist"]+d0
-    stress=np.fromfile(library/"edcmp2_stress.bin",dtype=np.float32).reshape(
-        n_sd,len(info["obs_depth_list"]),5,len(dist),6)
-    far=dist>=10
-    scaled=np.abs(stress[...,far,:]).max(axis=-1)*(dist[far]*1e3)**3/info["mu"]
-    assert scaled.max()<10,scaled.max()
-    return {"max_abs_stress_times_r3_over_mu_r_ge_10km":float(scaled.max()),"limit":10}
+    """Check the 1/r^3 envelope for six independent unit moments in a half-space."""
+    from pygrnwz.edstat2027 import seek_edstat2027
+
+    folder = library / "edstat2027" / "15.00"
+    settings = json.loads((folder / "dyncfs.json").read_text(encoding="utf-8"))
+    model = np.asarray(settings["model"])
+    assert np.all(model[:, 1:] == model[0, 1:])
+    nr, r0, r1 = settings["distances_m"]
+    nz, z0, z1 = settings["source_depths_m"]
+    distances = np.linspace(r0, r1, nr)
+    far = distances[distances >= 10_000]
+    receivers = np.column_stack((far, np.zeros_like(far)))
+    peak = 0.
+    for depth in np.linspace(z0, z1, nz):
+        for basis in np.eye(6):
+            source = dict(position_m=(0., 0., depth), moment_tensor_nm=basis)
+            stress = seek_edstat2027(folder, [source], receivers)["stress"]
+            scaled = np.abs(stress).max(axis=1) * far**3
+            assert np.isfinite(scaled).all()
+            peak = max(peak, float(scaled.max()))
+    assert 0 < peak < 10, peak
+    return {"max_abs_stress_times_r3_per_unit_moment_r_ge_10km": peak, "limit": 10}
 
 
 def dynamic_sample(case, cases_dir):

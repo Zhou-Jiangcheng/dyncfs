@@ -26,7 +26,7 @@ The INI full `tectonic_stress` uses **MPa**; `read_config` converts
 it to Pa. Direct Python stress functions expect **Pa** and do not
 perform that conversion.
 
-Pygrnwang's rotated stress uses east, north, up:
+After rotation, pygrnwz returns stress components in east, north, up (ENU) coordinates.
 `[EE, EN, EU, NN, NU, UU]`. DynCFS exchanges horizontal axes and
 changes vertical shear signs. The low-level dynamic `static_stress`
 argument for correction is **ENU**; high-level workflows convert saved

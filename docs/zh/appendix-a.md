@@ -157,7 +157,7 @@ $$
 \]
 ```
 
-上式适用于分层半空间的柱谐展开。沿深度的传播过程见 [QSEIS2027 推导](https://zhou-jiangcheng.github.io/pygrnwang/zh/qseis2027-derivation.html)。[QSSP2027](https://zhou-jiangcheng.github.io/pygrnwang/zh/qssp2027-derivation.html) 在球对称地球中用球谐函数求解传播问题。两个后端都提供断层投影所需的物理应力分量。
+上式适用于分层半空间的柱谐展开。沿深度的传播过程见 [QSEIS2027 推导](https://zhou-jiangcheng.github.io/pygrnwz/zh/qseis2027-derivation.html)。[QSSP2027](https://zhou-jiangcheng.github.io/pygrnwz/zh/qssp2027-derivation.html) 在球对称地球中用球谐函数求解传播问题。两个后端都提供断层投影所需的物理应力分量。
 
 ## 从四类基本源到任意矩张量
 
@@ -457,10 +457,10 @@ $$
 
 | 读库接口 | 偶分量权重 | 奇分量权重 |
 | --- | --- | --- |
-| [QSEIS2027](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qseis2027.py) | $(A_{\rm exp},S_+,D_+,A_{\rm clvd})$ | $(S_-,D_-)$ |
-| [QSSP2027](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qssp2027.py) · `spgrn` | $(A_{\rm exp},S_+,-D_+,A_{\rm clvd})$ | $(-S_-,D_-)$ |
+| [QSEIS2027](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qseis2027.py) | $(A_{\rm exp},S_+,D_+,A_{\rm clvd})$ | $(S_-,D_-)$ |
+| [QSSP2027](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qssp2027.py) · `spgrn` | $(A_{\rm exp},S_+,-D_+,A_{\rm clvd})$ | $(-S_-,D_-)$ |
 
-QSEIS2027 调用[共用的 QSEIS 读库程序](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_qseis2025.py)合成各分量。QSSP2027 紧凑应力库由 [`_spgrn_weights`](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/read_spgrn2020.py) 和 [`pack_basis`](https://github.com/Zhou-Jiangcheng/pygrnwang/blob/main/pygrnwang/_qssp2027.py) 共同处理源坐标约定。例如偶分量 DS 记录在打包时取原生 $rt$ 响应的负值，其权重 $-D_+$ 恰好抵消这一负号。
+QSEIS2027 读库程序用 `synthesize_rzv` 和 `synthesize_t` 分别合成偶分量和奇分量。QSSP2027 紧凑应力库由 [`_radiation_weights`](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/read_qssp2027.py) 和 [`pack_basis`](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/pygrnwz/_qssp2027.py) 共同处理源坐标约定。例如偶分量 DS 记录在打包时取原生 $rt$ 响应的负值，其权重 $-D_+$ 恰好抵消这一负号。
 
 ## 无需建库的数值核验
 

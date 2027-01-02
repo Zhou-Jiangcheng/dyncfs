@@ -28,34 +28,27 @@
 
 ## Features
 
-How soon does slip on one fault change the stress on another? DynCFS combines finite-fault slip histories with [pygrnwang](https://github.com/Zhou-Jiangcheng/pygrnwang) Green’s functions to calculate Coulomb failure stress changes (ΔCFS) in pascals.
+How soon does slip on one fault change the stress on another? DynCFS combines finite-fault slip histories with [pygrnwz](https://github.com/Zhou-Jiangcheng/pygrnwz) Green’s functions to calculate Coulomb failure stress changes (ΔCFS) in pascals.
 
 - **Follow stress through time.** Compare final static loading, quasi-static snapshots and dynamic stress histories on a receiver fault, as in the [Wenchuan example](https://zhou-jiangcheng.github.io/dyncfs/cases/wenchuan.html).
 - **Map stress at a fixed depth.** Specify a receiver mechanism or use the regional stress field to find optimally oriented planes. The [Ludian example](https://zhou-jiangcheng.github.io/dyncfs/cases/ludian.html) compares peak-to-peak ΔCFS with earthquake locations.
 - **Check the projection.** Inspect all six stress components, normal and shear traction, friction and the pore pressure term using the [stress conventions](https://zhou-jiangcheng.github.io/dyncfs/conventions.html).
-- **Build and reuse Green’s functions.** Choose [EDSTAT2027](https://zhou-jiangcheng.github.io/dyncfs/guides/static.html) to integrate slip over each patch or keep the default EDGRN2/EDCMP2 workflow. Use [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) for a layered half-space or [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027) for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly. QSSP2027 [estimates slowness and adapts the harmonic cutoff](https://zhou-jiangcheng.github.io/dyncfs/configuration.html) by default.
+- **Build and reuse Green’s functions.** Use [EDSTAT2027](https://zhou-jiangcheng.github.io/dyncfs/guides/static.html) to integrate slip over each patch. Use [QSEIS2027](https://github.com/Zhou-Jiangcheng/qseis2027) for a layered half-space or [QSSP2027](https://github.com/Zhou-Jiangcheng/qssp2027) for a spherical Earth. Both dynamic solvers share work across receiver depths and write `float32` binaries directly. QSSP2027 [estimates slowness and adapts the harmonic cutoff](https://zhou-jiangcheng.github.io/dyncfs/configuration.html) by default.
 
 ## Quick install
 
-DynCFS 4.0.0 requires Python 3.9+, pygrnwang 4.0.0+ and Matplotlib 3.9.2+. In an activated Python environment, install the release and check the command line.
+DynCFS 4.0.1 requires Python 3.9 or later, `pygrnwz>=4.0.1` and `matplotlib>=3.9.2`. To use 4.0.1, install both projects from source in a fresh environment with Git and `gfortran`. Start in the parent directory of the two checkouts.
 
 ```bash
-python -m pip install "dyncfs==4.0.0"
-dyncfs --help
-```
-
-Pip installs pygrnwang automatically. If a compatible wheel is unavailable, building pygrnwang requires `gfortran`. To run the examples from source, start in the parent directory for both repositories with Git and `gfortran` on your path.
-
-```bash
-git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
+git clone https://github.com/Zhou-Jiangcheng/pygrnwz.git
 git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
-python -m pip install -e ./pygrnwang
+python -m pip install -e ./pygrnwz
 python -m pip install -e ./dyncfs
 cd dyncfs
 python -m dyncfs.main --help
 ```
 
-The editable pygrnwang install places the Fortran executables where bulk jobs on Linux and macOS expect them. See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) for platform details and package releases.
+See the [installation guide](https://zhou-jiangcheng.github.io/dyncfs/installation.html) for compiler setup and solver checks. When migrating a static calculation, set `backend = edstat2027` in `[static]` and rebuild the FULL tables in a new directory. DynCFS 4.0.1 cannot read EDGRN/EDCMP libraries.
 
 **Upgrading a library?** When moving from QSEIS2025 or QSSP2020, keep the original results and [build a 2027 library](https://zhou-jiangcheng.github.io/dyncfs/changelog.html) in a new directory. If you already use QSSP2027, [check the spectral revision](https://zhou-jiangcheng.github.io/dyncfs/configuration.html) before reusing spectra computed with automatic limits or adaptive truncation, or point-source waveforms at the source depth.
 
@@ -74,11 +67,11 @@ Run the next command only after preparation creates a new `quickstart.ini`. If p
 python -m dyncfs.main --config runs/dynamic/quickstart.ini --create-dynamic-lib --compute-dynamic-cfs
 ```
 
-Open `runs/static/summary.json`. The three static ΔCFS values should be about **−43.84, −13.18 and −4.40 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to verify the traces, then check the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html) and [validation results](https://zhou-jiangcheng.github.io/dyncfs/validation.html) before changing the model.
+Open `runs/static/summary.json`. The three static ΔCFS values should be about **−32.65, −13.85 and −4.58 Pa**. Each row of `runs/dynamic/results/dynamic/cfs_dynamic_plane1.csv` contains 256 samples at 0.5 s intervals. Use the [quickstart](https://zhou-jiangcheng.github.io/dyncfs/quickstart.html) to verify the traces, then check the [input format](https://zhou-jiangcheng.github.io/dyncfs/input-files.html) and [validation results](https://zhou-jiangcheng.github.io/dyncfs/validation.html) before changing the model.
 
 ## Contact
 
-[Open a GitHub issue](https://github.com/Zhou-Jiangcheng/dyncfs/issues) with the DynCFS and pygrnwang versions, operating system, backend and a minimal reproducible example.
+[Open a GitHub issue](https://github.com/Zhou-Jiangcheng/dyncfs/issues) with the DynCFS and pygrnwz versions, operating system, backend and a minimal reproducible example.
 
 ## Citation
 

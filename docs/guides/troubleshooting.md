@@ -5,14 +5,14 @@
 Run these commands in the same shell and directory as the calculation.
 
 ```console
-python -c "import sys, dyncfs, pygrnwang; print(sys.executable, dyncfs.__version__, pygrnwang.__version__); print(dyncfs.__file__, pygrnwang.__file__)"
+python -c "import sys, dyncfs, pygrnwz; print(sys.executable, dyncfs.__version__, pygrnwz.__version__); print(dyncfs.__file__, pygrnwz.__file__)"
 python -m dyncfs.main --help
 ```
 
-For DynCFS 4.0.0 use pygrnwang 4.0.0 or later. If the module and CLI
+For DynCFS 4.0.1 use pygrnwz 4.0.1 or later. If the module and CLI
 appear to use different installations, inspect the paths printed above
 and use `python -m dyncfs.main` from the intended environment. Check
-`green_lib_info.json` in `grn_s/` for EDGRN2/EDCMP2 or in `grn_d/qseis/` or `grn_d/qssp/` for dynamic calculations. For [EDSTAT2027](static.md), verify `edstat2027.json`, `dyncfs.json` and the six NumPy tables in each `grn_s/edstat2027/<depth>/` folder. A source-depth error after subdivision can indicate that an upper or lower cell falls outside the original grid.
+`green_lib_info.json` in `grn_d/qseis/` or `grn_d/qssp/` for dynamic calculations. For [EDSTAT2027](static.md), verify `edstat2027.json`, `dyncfs.json` and the six NumPy tables in each `grn_s/edstat2027/<depth>/` folder. A source-depth error after subdivision can indicate that an upper or lower cell falls outside the original grid.
 Look in solver working directories for `.failed` or `.finished` logs
 before examining [receiver files](outputs.md). Empty
 result directories alone indicate only that configuration parsing ran.
@@ -21,13 +21,13 @@ result directories alone indicate only that configuration parsing ran.
 |---|---|
 | INI section/key error | Use a complete template; all general sections are parsed even for static work |
 | Input file not found | Resolve paths against the process directory; use absolute paths without surrounding quotes |
-| Missing solver executable | Check the active environment and the matching pygrnwang installation |
+| Missing solver executable | Check the active environment and the matching pygrnwz installation |
 | Numerical DLL error on Windows | Activate Conda or use `conda run -n ...`; do not call an inactive interpreter directly |
 | Multiprocessing bootstrap RuntimeError | Add a main guard and run from a script |
 | Fixed-depth CLI does no work | The configured depth must be greater than zero |
 | Dynamic backend missing or mismatched | Check `backend` in `green_lib_info.json` against `use_spherical`. Rebuild unmarked or older libraries under a new `path_output`. See [migration](../changelog.md). |
 | QSSP2027 library provides too few samples | Rebuild in a new directory with enough time for the pre-origin segment |
-| Missing `QSSP2027 spectral revision 3` | Update pygrnwang and recompile its QSSP2027 executable. Check the [batch log](../configuration.md) to verify the active version. |
+| Missing `QSSP2027 spectral revision 3` | Update pygrnwz and recompile its QSSP2027 executable. Check the [batch log](../configuration.md) to verify the active version. |
 | `harmonic tolerance unmet` | Inspect the degree limit and turning-point filter in the [spectral settings](../configuration.md). Compare signed traces after increasing the limit. |
 | Interpolation uses a coincident point-source node | Check the [depth and distance grid](dynamic.md#receivers-at-the-source-depth). Stress at a point source depends on the cutoff. |
 | Missing P onset warning | Check the travel-time table. The affected receiver skips tail and zero-frequency processing |

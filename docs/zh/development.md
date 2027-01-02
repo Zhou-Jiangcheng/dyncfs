@@ -8,10 +8,10 @@
 from pathlib import Path
 import sys
 import dyncfs
-import pygrnwang
+import pygrnwz
 
 print(sys.executable)
-for package in (dyncfs, pygrnwang):
+for package in (dyncfs, pygrnwz):
     print(package.__version__, Path(package.__file__).resolve())
 ```
 
@@ -25,6 +25,6 @@ for package in (dyncfs, pygrnwang):
 python docs/examples/quickstart.py --output-dir runs/check-static
 ```
 
-打开 `runs/check-static/summary.json`。`normal_shear_cfs_pa` 的第三列为静态 ΔCFS。震中距为 30、60 和 90 km 时，结果应分别约为 −43.84、−13.18 和 −4.40 Pa。
+打开 `runs/check-static/summary.json`。`normal_shear_cfs_pa` 的第三列为静态 ΔCFS。震中距为 30、60 和 90 km 时，结果应分别约为 −32.65、−13.85 和 −4.58 Pa。
 
 如果能正常导入但建库失败，请保留出错任务的输入和求解器日志。重试前检查路径、可用内存、模型分层和网格范围。若要[反馈问题](https://github.com/Zhou-Jiangcheng/dyncfs/issues)，请提供两个包的版本号、运行命令、出错阶段及第一条求解器报错，并移除私有路径和数据。

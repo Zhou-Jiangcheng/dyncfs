@@ -15,12 +15,12 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pygrnwang
+import pygrnwz
 
 from dyncfs import __version__
 from dyncfs.configuration import CfsConfig
 from dyncfs.cfs_static import create_static_lib, compute_static_cfs
-from pygrnwang.geo import d2km
+from pygrnwz.geo import d2km
 
 
 def main():
@@ -36,7 +36,7 @@ def main():
     input_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "examples/wenchuan/input/model.nd", input_dir / "model.nd")
     distances = np.array([30.0, 60.0, 90.0])
-    # Patch center; static synthesis uses area and slip. STF is included for the file schema.
+    # EDSTAT2027 uses area and slip. The dynamic example uses the moment and STF.
     source = [[0, 0, 10, 30, 45, 90, 1, 1, 1, 3.112616e16, 0, 0.5, 1, 0.5, 0]]
     receivers = np.array([[0, d / d2km, 5, 30, 45, 90] for d in distances])
     np.savetxt(input_dir / "source_plane1.csv", source, delimiter=",")
@@ -79,10 +79,10 @@ def main():
     fig.savefig(output / "static_cfs.png", dpi=160)
     plt.close(fig)
     report = {
-        "dyncfs": __version__, "pygrnwang_source_version": pygrnwang.__version__,
-        "pygrnwang_source": str(Path(pygrnwang.__file__).resolve()),
+        "dyncfs": __version__, "pygrnwz_source_version": pygrnwz.__version__,
+        "pygrnwz_source": str(Path(pygrnwz.__file__).resolve()),
         "python": platform.python_version(), "platform": platform.platform(),
-        "backend": "EDGRN2 + EDCMP2", "elapsed_seconds": time.perf_counter() - started,
+        "backend": config.static_backend, "elapsed_seconds": time.perf_counter() - started,
         "stress_shape": list(stress.shape), "resolved_stress_shape": list(values.shape),
         "distance_km": distances.tolist(), "stress_unit": "Pa",
         "normal_shear_cfs_pa": values.tolist(),

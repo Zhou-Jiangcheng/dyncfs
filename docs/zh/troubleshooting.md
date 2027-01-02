@@ -5,23 +5,23 @@
 在运行计算的同一环境和目录执行以下命令。
 
 ```console
-python -c "import sys, dyncfs, pygrnwang; print(sys.executable, dyncfs.__version__, pygrnwang.__version__); print(dyncfs.__file__, pygrnwang.__file__)"
+python -c "import sys, dyncfs, pygrnwz; print(sys.executable, dyncfs.__version__, pygrnwz.__version__); print(dyncfs.__file__, pygrnwz.__file__)"
 python -m dyncfs.main --help
 ```
 
-DynCFS 4.0.0 需要 pygrnwang 4.0.0 或更高版本。若命令行和模块导入的版本不一致，检查打印出的 Python 路径和两个包的文件位置。可用目标环境的 `python -m dyncfs.main` 执行计算。EDGRN2/EDCMP2 建库时查看 `grn_s/` 中的 `green_lib_info.json`，动态库则查看 `grn_d/qseis/` 或 `grn_d/qssp/` 中的同名文件。[EDSTAT2027](static.md) 请检查 `grn_s/edstat2027/<接收深度>/` 下的 `edstat2027.json`、`dyncfs.json` 和六张 NumPy 表。细分后若报源深越界，核对靠近上、下缘的单元中心是否超出建库范围。在求解器工作子目录中查找隐藏日志，失败看 `.failed`，成功看 `.finished`，再按[输出说明](outputs.md)核对接收点结果。空目录可能只表示已经读取 INI。
+DynCFS 4.0.1 需要 pygrnwz 4.0.1 或更高版本。若命令行和模块导入的版本不一致，检查打印出的 Python 路径和两个包的文件位置。可用目标环境的 `python -m dyncfs.main` 执行计算。动态库请检查 `grn_d/qseis/` 或 `grn_d/qssp/` 中的 `green_lib_info.json`。[EDSTAT2027](static.md) 请检查 `grn_s/edstat2027/<接收深度>/` 下的 `edstat2027.json`、`dyncfs.json` 和六张 NumPy 表。细分后若报源深越界，核对靠近上、下缘的单元中心是否超出建库范围。在求解器工作子目录中查找隐藏日志，失败看 `.failed`，成功看 `.finished`，再按[输出说明](outputs.md)核对接收点结果。空目录可能只表示已经读取 INI。
 
 | 现象 | 建议检查 |
 |---|---|
 | 缺少 INI 配置节或键 | 从[完整模板](configuration.md)开始。只算静态也要保留通用配置节 |
 | 输入文件找不到 | 相对路径从工作目录解析，建议改用不加引号的绝对路径 |
-| 找不到求解器 | 检查活动环境和 pygrnwang 的[安装方式](installation.md) |
+| 找不到求解器 | 检查活动环境和 pygrnwz 的[安装方式](installation.md) |
 | Windows 提示数值库 DLL 加载失败 | 先激活环境或使用 `conda run -n 环境名 python ...` |
 | 子进程启动时报 RuntimeError | 给脚本增加主程序保护，见[并行计算](parallel.md) |
 | 固定深度命令跳过计算 | `fixed_obs_depth` 需要大于 0 |
 | 缺少动态后端标记或后端不匹配 | 核对 `green_lib_info.json` 的 `backend` 与 `use_spherical`。旧库或无标记的库需要在新的 `path_output` 下重建，见[版本迁移](changes.md) |
 | QSSP2027 提示可用点数不足 | 换到新目录重新建库，包含发震前时段 |
-| 缺少 `QSSP2027 spectral revision 3` 标记 | 更新 pygrnwang 并重新编译其 QSSP2027 程序，在[批次日志](configuration.md)中核对实际版本 |
+| 缺少 `QSSP2027 spectral revision 3` 标记 | 更新 pygrnwz 并重新编译其 QSSP2027 程序，在[批次日志](configuration.md)中核对实际版本 |
 | 提示 `harmonic tolerance unmet` | 检查[球谐度上限和拐点过滤](configuration.md)，提高上限后对比带符号的时程 |
 | 插值节点与点源重合 | 核对[深度和距离网格](dynamic.md#接收点与震源同深度)。点源重合处的应力值取决于截断位置 |
 | 提示缺少 P 到时 | 检查走时表。该接收点会跳过尾段和零频校正 |

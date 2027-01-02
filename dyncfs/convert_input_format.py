@@ -8,8 +8,8 @@ from typing import List, Tuple
 import numpy as np
 import pandas as pd
 
-from pygrnwang.focal_mechanism import tensor2full_tensor_matrix
-from pygrnwang.geo import d2km
+from pygrnwz.focal_mechanism import tensor2full_tensor_matrix
+from pygrnwz.geo import d2km
 
 from .configuration import CfsConfig
 from .utils import read_source_array, reshape_sub_faults

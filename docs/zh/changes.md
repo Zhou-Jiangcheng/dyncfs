@@ -1,8 +1,15 @@
 # 版本变化与旧库处理
 
+## 4.0.1
+
+- [安装 DynCFS 和 `pygrnwz>=4.0.1`](installation.md)。Python 接口和原生求解器由同一个包提供。
+- [静态计算](static.md)统一使用 EDSTAT2027 FULL 库。请删除原有的 `backend` 设置，或改为 `edstat2027`，并在空目录中重新建库。程序在震源深度、震中距和接收深度三个方向上插值。
+- `[static]` 中可用 `source_depth_range_km` 和 `distance_range_km` 单独调整静态建库范围，覆盖所有积分单元中心，动态网格保持不变。
+- 动态计算设 `use_spherical=False` 使用 QSEIS2027，设为 `True` 使用 QSSP2027。旧版后端生成的库需重建。
+
 ## 4.0.0
 
-请先[安装 pygrnwang 4.0.0 或更高版本](installation.md)。新增的 [EDSTAT2027 静态计算](static.md)与 pygrnwang 中的 QSEIS2027 和 QSSP2027 读取器共用有限断层的几何定义。切换静态后端时需重新建库。原有配置仍使用 EDGRN2/EDCMP2。动态计算保留原有的 `use_spherical` 设置，在新目录中重建格林函数库。
+4.0.0 新增了 [EDSTAT2027 静态计算](static.md)选项，与 QSEIS2027 和 QSSP2027 读取器共用有限断层几何定义。当时默认使用 EDGRN2/EDCMP2。
 
 | `use_spherical` | 求解器 | 建库目录 | `green_lib_info.json` 中的 `backend` |
 |---|---|---|---|
@@ -11,7 +18,7 @@
 
 两个求解器均可在一次计算中处理多个接收深度，并直接写入 `float32` 二进制波形。QSSP2027 对每个震源深度、接收深度和距离组合存储 20 条独立应力基响应。内存有限时，可设置[每批接收深度数](configuration.md)。
 
-QSSP2027 现在默认自动估算慢度和球谐度，频谱截断容差为 `1e-4`。请确认 pygrnwang 与 QSSP2027 可执行文件都支持 `harmonic_tolerance`。若要读取固定截断的 QSSP2027 库，请将三个[频谱参数](configuration.md)恢复为建库时使用的正值，并省略 `harmonic_tolerance`。改用自适应截断时请在新目录重新建库，并保留库中的模型供尾段处理使用。
+QSSP2027 现在默认自动估算慢度和球谐度，频谱截断容差为 `1e-4`。请确认 Python 接口与 QSSP2027 可执行文件都支持 `harmonic_tolerance`。若要读取固定截断的 QSSP2027 库，请将三个[频谱参数](configuration.md)恢复为建库时使用的正值，并省略 `harmonic_tolerance`。改用自适应截断时请在新目录重新建库，并保留库中的模型供尾段处理使用。
 
 DynCFS 读取 QSSP2027 库时会检查 `spectral_revision`，对旧版自动估算或自适应截断的频谱、同深度点源波形给出提示。若[插值用到与点源重合的节点](dynamic.md)，程序会另行警告，保留原始权重和应力样本。
 
@@ -19,7 +26,7 @@ DynCFS 读取 QSSP2027 库时会检查 `spectral_revision`，对旧版自动估�
 
 ## 3.1.1
 
-此版本使用 pygrnwang 3.1.1 及以上版本。需要重新建库时请指定新的输出目录，保留原输入、配置和结果，以便对照。
+当时使用的格林函数包版本为 3.1.1 及以上。需要重新建库时请指定新的输出目录，保留原输入、配置和结果，以便对照。
 
 ### 哪些结果需要重算
 
@@ -38,4 +45,4 @@ DynCFS 读取 QSSP2027 库时会检查 `spectral_revision`，对旧版自动估�
 
 优化滑动角时，若剪应力小到无法确定滑动方向，程序取走向方向。同批接收点的文件名重复时，按输入行分开保存。Coulomb3 输出的断层和网格采用同一局部原点和经度比例。绘图支持单行、单列、全零应力场和逐断层嵌套的子断层尺寸。
 
-汶川、鲁甸的数值变化见[结果验证](validation.md)。求解器自身的变化见 [pygrnwang 版本说明](https://zhou-jiangcheng.github.io/pygrnwang/zh/changes.html)。
+汶川和鲁甸的数值变化见[结果验证](validation.md)。当前求解器的变化见 [pygrnwz 版本说明](https://github.com/Zhou-Jiangcheng/pygrnwz/blob/main/CHANGELOG.md)。

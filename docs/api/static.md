@@ -50,7 +50,7 @@ Each function takes a populated `CfsConfig`, writes its files and returns
 library](../guides/static.md) already exists.
 
 ```{py:function} dyncfs.cfs_static.create_static_lib(config)
-Build the selected static library using the model and grids in the INI. EDSTAT2027 produces six unit-response tables per receiver depth. The default EDGRN2/EDCMP2 workflow produces a five-mechanism stress library. Each workflow requires the corresponding native executable(s). See [static synthesis](../guides/static.md).
+Build EDSTAT2027 FULL tables from the configured Earth model and grid. Each receiver depth has six unit-response tables. With `check_finished=True` DynCFS reuses a depth only after checking its model, sampling, grid and file layout. See [static synthesis](../guides/static.md).
 ```
 
 ```{py:function} dyncfs.cfs_static.compute_static_cfs(config)

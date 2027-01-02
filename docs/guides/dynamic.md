@@ -76,7 +76,7 @@ metadata when moving the library.
 
 For a point source and a receiver at the same depth but a positive
 epicentral distance, QSSP2027 can evaluate the fitted high-degree term
-using its [Abel limit](https://zhou-jiangcheng.github.io/pygrnwang/backends/qssp2027-derivation.html).
+using its [Abel limit](https://zhou-jiangcheng.github.io/pygrnwz/backends/qssp2027-derivation.html).
 At zero distance the node lies at the point-source singularity. Its stored
 stress depends on the truncation. Even a nearby receiver can give this node
 positive weight during interpolation. DynCFS warns and keeps the original

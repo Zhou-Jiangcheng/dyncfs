@@ -8,21 +8,21 @@ Start in the **DynCFS repository root**, where `pyproject.toml`, `examples/` and
 python docs/examples/quickstart.py --output-dir runs/static
 ```
 
-A 1 km × 1 km patch at 10 km depth slips 1 m. Its strike, dip and rake are 30°, 45° and 90°. Receivers at 5 km depth use the same mechanism, at epicentral distances of 30, 60 and 90 km due east. The script copies the Wenchuan model, writes absolute paths to `runs/static/quickstart.ini`, builds an EDGRN2/EDCMP2 library and resolves the stress.
+A 1 km × 1 km patch at 10 km depth slips 1 m. Its strike, dip and rake are 30°, 45° and 90°. Receivers at 5 km depth use the same mechanism, at epicentral distances of 30, 60 and 90 km due east. The script copies the Wenchuan model, writes absolute paths to `runs/static/quickstart.ini`, builds an EDSTAT2027 FULL library and resolves the stress.
 
-The static library samples source depths 10 and 11 km, receiver depth 5 km and distances 1–121 km in steps of 10 km. Keep at least two source depths for EDGRN2.
+The static library samples source depths 10 and 11 km, receiver depth 5 km and distances 1–121 km in steps of 10 km. DynCFS interpolates between distance nodes, so the 30 km receiver uses the 21 and 31 km tables.
 
 | File under `runs/static/` | What to check |
 |---|---|
 | `input/source_plane1.csv`, `input/obs_plane1.csv`, `input/model.nd` | One patch, three receivers and the layered model |
-| `grn_s/green_lib_info.json` | Grid range and model used for the library |
+| `grn_s/edstat2027/5.00/` | Six float32 tables, `edstat2027.json` and `dyncfs.json` for the 5 km receiver level |
 | `results/static/stress_tensor_plane1.npy` | Three rows and six NED components, in Pa |
 | `results/static/cfs_static_plane1.csv` | One ΔCFS per receiver, in Pa |
 | `static_cfs.png`, `summary.json` | Stress plot in kPa and numerical values in Pa |
 
 ## 2. Check the sign and units
 
-For this example `mu_f=0.4` and `B_pore=0`. Tension is positive. The three ΔCFS values should be close to **−43.84, −13.18 and −4.40 Pa**. Run this check from the same root.
+For this example `mu_f=0.4` and `B_pore=0`. Tension is positive. The three ΔCFS values should be close to **−32.65, −13.85 and −4.58 Pa**. Run this check from the same root.
 
 ```python
 from pathlib import Path

@@ -10,7 +10,7 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
 from ._plot_utils import cfs_norm, plane_lengths
 from .utils import reshape_sub_faults
-from pygrnwang.geo import convert_sub_faults_geo2ned
+from pygrnwz.geo import convert_sub_faults_geo2ned
 
 plt.rcParams.update(
     {

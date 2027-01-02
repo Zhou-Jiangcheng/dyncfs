@@ -1,85 +1,33 @@
 import datetime
 import os
 from typing import Union
-import json
-import multiprocessing as mp
-from multiprocessing import get_context
 
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from pygrnwang.focal_mechanism import (
+from pygrnwz.focal_mechanism import (
     plane2nd,
     tensor2full_tensor_matrix,
     check_convert_fm,
     mt2plane,
 )
-from pygrnwang.create_edgrn_bulk import (
-    pre_process_edgrn2,
-    create_grnlib_edgrn2_parallel,
-)
-from pygrnwang.create_edcmp_bulk import (
-    pre_process_edcmp2,
-    create_grnlib_edcmp2_parallel,
-)
-from pygrnwang.read_edcmp import seek_edcmp2_bulk
-
+from ._edstat import create_library, stress_enu
 from .configuration import CfsConfig
 from .utils import (
     read_source_array,
     ignore_slip_source_array,
     cut_stf_modify_source_array,
-    pairwise_spherical_dist_azimuth_km,
     cal_grid_num,
     orient_principal_axes,
 )
 
 
 def create_static_lib(config: CfsConfig):
-    s = datetime.datetime.now()
-    if config.static_backend == "edstat2027":
-        from ._edstat import create_library
-
-        create_library(config)
-        print("run time:", datetime.datetime.now() - s)
-        return
-    pre_process_edgrn2(
-        processes_num=config.processes_num,
-        path_green=config.path_green_static,
-        grn_source_depth_range=config.static_source_depth_range,
-        grn_source_delta_depth=config.static_source_delta_depth,
-        grn_dist_range=config.static_dist_range,
-        grn_delta_dist=config.static_delta_dist,
-        obs_depth_list=config.static_obs_depth_list,
-        wavenumber_sampling_rate=config.wavenumber_sampling_rate,
-        path_nd=config.path_nd,
-        earth_model_layer_num=config.earth_model_layer_num,
-    )
-    create_grnlib_edgrn2_parallel(
-        path_green=config.path_green_static, check_finished=config.check_finished
-    )
-    pre_process_edcmp2(
-        processes_num=config.processes_num,
-        path_green=config.path_green_static,
-        grn_source_depth_range=config.static_source_depth_range,
-        grn_source_delta_depth=config.static_source_delta_depth,
-        grn_dist_range=config.static_dist_range,
-        grn_delta_dist=config.static_delta_dist,
-        obs_depth_list=config.static_obs_depth_list,
-        output_observables=(0, 0, 1, 0),
-        layered=config.layered,
-        lam=config.lam,
-        mu=config.mu,
-    )
-    create_grnlib_edcmp2_parallel(
-        path_green=config.path_green_static,
-        check_finished=config.check_finished,
-        convert_bulk=True,
-        remove=False,
-    )
-    e = datetime.datetime.now()
-    print("run time:", e - s)
+    """Build one EDSTAT2027 FULL library per configured receiver depth."""
+    start = datetime.datetime.now()
+    create_library(config)
+    print("run time:", datetime.datetime.now() - start)
 
 
 def cal_coulomb_failure_stress(
@@ -334,56 +282,12 @@ def save_csv_file(path_output_results, data, name, ind_obs):
     )
 
 
-def _edcmp_stress_enu(config, source_array, obs_plane):
-    M = len(source_array)
-    N = len(obs_plane)
-
-    # Vectorized: repeat each source across N obs points, tile obs across M sources
-    event_depth_km_arr = np.repeat(source_array[:, 2], N)  # (M*N,)
-    receiver_depth_km_arr = np.tile(obs_plane[:, 2], M)  # (M*N,)
-    focal_mechanism_arr = np.repeat(source_array[:, 3:6], N, axis=0)  # (M*N, 3)
-    area_km_sq_arr = np.repeat(source_array[:, 6] * source_array[:, 7], N)  # (M*N,)
-    slip_m_arr = np.repeat(source_array[:, 8], N)  # (M*N,)
-
-    dist_km_arr, az_deg_arr = pairwise_spherical_dist_azimuth_km(
-        src_lat=source_array[:, 0],
-        src_lon=source_array[:, 1],
-        obs_lat=obs_plane[:, 0],
-        obs_lon=obs_plane[:, 1],
-    )
-
-    st_mn_bulk = seek_edcmp2_bulk(
-        path_green=config.path_green_static,
-        event_depth_km_arr=event_depth_km_arr,
-        receiver_depth_km_arr=receiver_depth_km_arr,
-        az_deg_arr=az_deg_arr,
-        dist_km_arr=dist_km_arr,
-        focal_mechanism_arr=focal_mechanism_arr,
-        rotate=True,
-        check_convert_pure_dp=False,
-        output_type="stress",
-        times_mu=True,
-        area_km_sq_arr=area_km_sq_arr,
-        slip_m_arr=slip_m_arr,
-        model_name=os.path.join(config.path_green_static, "noQ.nd"),
-        green_info=None,
-    )
-
-    # st_mn_bulk shape: (M*N, 6); sum over M sources to get per-obs stress → (N, 6)
-    return st_mn_bulk.reshape(M, N, 6).sum(axis=0)
-
-
 def _static_stress_ned(config, source_array, obs_plane):
-    """Compute both receiver layouts using identical axes and stress signs."""
-    if config.static_backend == "edstat2027":
-        from ._edstat import stress_enu
-
-        stress_tensor_array_enz = stress_enu(config, source_array, obs_plane[:, :3])
-    else:
-        stress_tensor_array_enz = _edcmp_stress_enu(config, source_array, obs_plane)
+    """Transform the finite-fault reader's ENU stress into DynCFS NED order."""
+    stress_tensor_array_enz = stress_enu(config, source_array, obs_plane[:, :3])
     stress_tensor_array = np.zeros_like(stress_tensor_array_enz)
-    # ee en ez nn nz zz
-    # nn ne nd ee ed dd
+    # EE, EN, EU, NN, NU, UU -> NN, NE, ND, EE, ED, DD. Only the
+    # shear components with a single vertical index change sign.
     stress_tensor_array[:, 0] = stress_tensor_array_enz[:, 3]
     stress_tensor_array[:, 1] = stress_tensor_array_enz[:, 1]
     stress_tensor_array[:, 2] = -stress_tensor_array_enz[:, 4]

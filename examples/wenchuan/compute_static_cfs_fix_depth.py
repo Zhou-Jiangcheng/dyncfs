@@ -4,15 +4,16 @@ if __name__ == "__main__":
     config = CfsConfig()
     config.read_config("wenchuan.ini")
     config.source_inds = [1, 2, 3, 4, 5]
-    config.source_shapes = [[[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]]
-    config.static_dist_range = [0, 1000]
+    config.source_shapes = [[22, 9], [6, 9], [8, 9], [62, 9], [17, 6]]
+    config.static_dist_range = [0, 720]
     config.static_delta_dist = 1
-    config.static_source_depth_range = [0, 30]
+    # Offset the depth nodes to avoid a singular table entry at (r=0, z=15 km).
+    config.static_source_depth_range = [0.5, 30.5]
     config.static_source_delta_depth = 1
-    config.static_obs_depth_list = [_ for _ in range(31)]
-    config.check_finished = False
+    config.static_obs_depth_list = [15.]
+    config.check_finished = True
 
-    #create_static_lib(config)
+    create_static_lib(config)
     config.obs_delta_lat = 0.05
     config.obs_delta_lon = 0.05
     compute_static_cfs_fix_depth(

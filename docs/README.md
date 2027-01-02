@@ -8,11 +8,11 @@ From the DynCFS repository root, follow the [installation guide](https://zhou-ji
 
 ## Build both manuals / 构建双语手册
 
-The DynCFS and pygrnwang manuals share the Read the Docs theme, Sphinx Design and
+The DynCFS and pygrnwz manuals share the Read the Docs theme, Sphinx Design and
 a language switch in the breadcrumbs. Use Python 3.12 in a separate environment.
 Build English first so the Chinese API links can use its local `objects.inv`.
 
-DynCFS 与 pygrnwang 使用同一套 Read the Docs 主题、Sphinx Design 首页布局和页首语言切换。
+DynCFS 与 pygrnwz 使用同一套 Read the Docs 主题、Sphinx Design 首页布局和页首语言切换。
 在独立的 Python 3.12 环境中，从仓库根目录依次运行以下命令。中文手册通过英文手册的
 `objects.inv` 解析 API 链接，因此请先构建英文版。
 

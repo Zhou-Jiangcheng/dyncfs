@@ -8,7 +8,6 @@ Run from the repository root in an activated numerical environment:
 import argparse
 import configparser
 from copy import copy
-import contextlib
 import hashlib
 from itertools import product
 import json
@@ -27,7 +26,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 import numpy as np
 import pandas as pd
-import pygrnwang
+import pygrnwz
 from dyncfs import __version__
 from dyncfs.configuration import CfsConfig
 from dyncfs.cfs_static import create_static_lib, compute_static_cfs, compute_static_cfs_fix_depth
@@ -60,7 +59,7 @@ def prepare(case, output, processes, map_spacing):
     expected += [template / f"input/obs_plane{i}.csv" for i in obs_ids]
     input_hashes = {str(p.relative_to(ROOT)): digest(p) for p in expected}
     source_hashes = {str(p.relative_to(ROOT)): digest(p) for p in [
-        ROOT / "dyncfs/configuration.py", ROOT / "dyncfs/cfs_static.py",
+        ROOT / "dyncfs/configuration.py", ROOT / "dyncfs/cfs_static.py", ROOT / "dyncfs/_edstat.py",
         ROOT / "dyncfs/cfs_dynamic.py", ROOT / "dyncfs/utils.py",
     ]}
     manifest_path = output / "run.json"
@@ -71,14 +70,14 @@ def prepare(case, output, processes, map_spacing):
         report = json.loads(manifest_path.read_text(encoding="utf-8"))
         if report["case"] != case or report["input_sha256"] != input_hashes or report["source_sha256"] != source_hashes:
             raise ValueError("Inputs/source changed; use a fresh output directory")
-        if report.get("pygrnwang") != pygrnwang.__version__ or report.get("dyncfs") != __version__:
+        if report.get("pygrnwz") != pygrnwz.__version__ or report.get("dyncfs") != __version__:
             raise ValueError("Package version changed. Use a fresh output directory")
         if report["map_spacing_deg"] != map_spacing:
             raise ValueError("Map spacing changed; use a fresh output directory")
     else:
         report = {
             "case": case, "input_sha256": input_hashes, "source_sha256": source_hashes,
-            "dyncfs": __version__, "pygrnwang": pygrnwang.__version__,
+            "dyncfs": __version__, "pygrnwz": pygrnwz.__version__,
             "python": platform.python_version(), "platform": platform.platform(),
             "map_spacing_deg": map_spacing, "stages": {},
         }
@@ -147,9 +146,16 @@ def record_stage(output, report, name, function, force=False):
     print(f"Completed {name} in {time.perf_counter()-started:.1f} s", flush=True)
 
 
-def nearest_nodes(values, grid):
-    grid = np.asarray(grid)
-    return sorted(set(float(grid[np.argmin(np.abs(grid-value))]) for value in values))
+def bracketing_depths(values, grid):
+    """Select both interpolation neighbours, or one table at an exact node."""
+    grid = np.asarray(grid, dtype=float)
+    depths = np.asarray(values, dtype=float)
+    if (not np.isfinite(depths).all() or np.any(depths < grid[0])
+            or np.any(depths > grid[-1])):
+        raise ValueError("Receiver outside the static depth grid")
+    lower = np.searchsorted(grid, depths, side="right") - 1
+    upper = np.searchsorted(grid, depths, side="left")
+    return grid[np.union1d(lower, upper)].tolist()
 
 
 def build_static(config, library, receiver_depths, source_range=None, source_step=None, distance_range=None, distance_step=None, layered=True):
@@ -169,41 +175,6 @@ def build_static(config, library, receiver_depths, source_range=None, source_ste
     Path(library).mkdir(parents=True, exist_ok=True)
     create_static_lib(c)
     return c
-
-
-@contextlib.contextmanager
-def reuse_focal_mechanisms():
-    """Pass identical six-component tensors to the unchanged bulk reader."""
-    import dyncfs.cfs_static as static_module
-    from pygrnwang.focal_mechanism import check_convert_fm
-    original = static_module.seek_edcmp2_bulk
-    checked = False
-    def read(**kwargs):
-        nonlocal checked
-        mechanisms = kwargs["focal_mechanism_arr"]
-        if mechanisms.shape[1] != 3:
-            return original(**kwargs)
-        starts = np.r_[0, np.flatnonzero(np.any(mechanisms[1:] != mechanisms[:-1], axis=1)) + 1]
-        counts = np.diff(np.r_[starts, len(mechanisms)])
-        converted = np.repeat(np.asarray([check_convert_fm(row) for row in mechanisms[starts]]), counts, axis=0)
-        if not checked:
-            # Verify every distinct mechanism on actual query geometries.
-            indices = np.unique(mechanisms, axis=0, return_index=True)[1]
-            probe = {k: (v[indices] if isinstance(v, np.ndarray) and len(v) == len(mechanisms) else v)
-                     for k, v in kwargs.items()}
-            reference = original(**probe)
-            probe["focal_mechanism_arr"] = converted[indices]
-            optimized = original(**probe)
-            np.testing.assert_array_equal(reference, optimized)
-            print(f"Mechanism conversion check: {len(indices)} distinct mechanisms, bitwise equal", flush=True)
-            checked = True
-        kwargs["focal_mechanism_arr"] = converted
-        return original(**kwargs)
-    static_module.seek_edcmp2_bulk = read
-    try:
-        yield
-    finally:
-        static_module.seek_edcmp2_bulk = original
 
 
 def compute_map_batched(config, output, spacing):
@@ -240,8 +211,7 @@ def compute_map_batched(config, output, spacing):
 
 def static_case(case, config, output, spacing):
     if case == "ludian":
-        # The original nearest-neighbor table selects 4.75 km for a requested 5 km.
-        nodes = nearest_nodes([config.fixed_obs_depth], config.static_obs_depth_list)
+        nodes = bracketing_depths([config.fixed_obs_depth], config.static_obs_depth_list)
         c = build_static(config, output / "grn_s", nodes)
         compute_static_cfs_fix_depth(c)
         return {
@@ -250,7 +220,7 @@ def static_case(case, config, output, spacing):
             "tensor": summarize(Path(c.path_output_results_static)/"stress_tensor_dep_5.00.npy", "NED stress, Pa"),
         }
     receivers = np.loadtxt(Path(config.path_input)/"obs_plane5.csv", delimiter=",")
-    nodes = nearest_nodes(receivers[:, 2], config.static_obs_depth_list)
+    nodes = bracketing_depths(receivers[:, 2], config.static_obs_depth_list)
     c = build_static(config, output/"grn_s", nodes, distance_range=[0,800], distance_step=2)
     compute_static_cfs(c)
     snapshots = []
@@ -264,12 +234,13 @@ def static_case(case, config, output, spacing):
         snapshots.append(summarize(target/"cfs_static_plane5.csv", f"cut_stf={nt}, Pa"))
     maps = {}
     for layered, label in [(True,"static_layer"), (False,"static_half")]:
+        # The farthest patch-to-corner distance is 697 km. Keep a margin and
+        # stagger the depth nodes so r=0 never samples a collocated point source.
         mc = build_static(config, output/f"grn_{label}", [15.],
-            source_range=[0,30], source_step=1, distance_range=[0,1000], distance_step=1, layered=layered)
+            source_range=[0.5,30.5], source_step=1, distance_range=[0,720], distance_step=1, layered=layered)
         target = output/"results"/label
         target.mkdir(parents=True, exist_ok=True)
-        with reuse_focal_mechanisms():
-            maps[label] = compute_map_batched(mc, target, spacing)
+        maps[label] = compute_map_batched(mc, target, spacing)
     return {"plane": summarize(Path(c.path_output_results_static)/"cfs_static_plane5.csv","CFS, Pa"),
             "receiver_library_depths_km": nodes, "snapshots": snapshots, "maps": maps,
             "map_spacing_note": "0.05 matches the supplied compute script; 0.01 matches the plotting INI"}
@@ -321,7 +292,7 @@ def dynamic_library(case, config, output):
     jobs, coverage = required_jobs(case, config)
     src_nodes = sorted(set(j[0] for j in jobs))
     rec_nodes = sorted(set(j[1] for j in jobs))
-    # pygrnwang checks every depth pair and distance group in the metadata.
+    # pygrnwz checks every depth pair and distance group in the metadata.
     # End the grid at a complete native group so the original jobs are unchanged.
     groups = max(job[2] for job in jobs) + 1
     c = config

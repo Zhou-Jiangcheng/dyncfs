@@ -1,6 +1,6 @@
 # 安装
 
-DynCFS 4.0.0 需要 Python 3.9 及以上、pygrnwang 4.0.0 及以上和 Matplotlib 3.9.2 及以上。静态、动态计算的原生求解器由 pygrnwang 提供。运行本手册的算例需要 DynCFS 源码目录中的 `docs/examples/quickstart.py` 和 `examples/wenchuan/input/model.nd`。
+DynCFS 4.0.1 需要 Python 3.9 及以上、pygrnwz 4.0.1 及以上和 Matplotlib 3.9.2 及以上。静态、动态计算的原生求解器由 pygrnwz 提供。运行本手册的算例需要 DynCFS 源码目录中的 `docs/examples/quickstart.py` 和 `examples/wenchuan/input/model.nd`。
 
 ## 从源码安装
 
@@ -11,7 +11,7 @@ conda create -n cfs -c conda-forge python=3.12 numpy scipy pandas obspy tqdm mat
 conda activate cfs
 ```
 
-在当前环境安装 Fortran 编译器。**Windows** 可采用 [pygrnwang 教程](https://zhou-jiangcheng.github.io/pygrnwang/zh/installation.html)验证过的编译器构建版本。
+在当前环境安装 Fortran 编译器。**Windows** 可采用 [pygrnwz 教程](https://zhou-jiangcheng.github.io/pygrnwz/zh/installation.html)验证过的编译器构建版本。
 
 ```powershell
 conda install -c conda-forge "gfortran=15.2.0=hf1b5d6d_19"
@@ -27,35 +27,29 @@ conda install -c conda-forge gfortran
 
 ```bash
 gfortran --version
-git clone https://github.com/Zhou-Jiangcheng/pygrnwang.git
+git clone https://github.com/Zhou-Jiangcheng/pygrnwz.git
 git clone https://github.com/Zhou-Jiangcheng/dyncfs.git
-git -C pygrnwang rev-parse --short HEAD
+git -C pygrnwz rev-parse --short HEAD
 git -C dyncfs rev-parse --short HEAD
-python -m pip install -e ./pygrnwang
+python -m pip install -e ./pygrnwz
 python -m pip install -e ./dyncfs
 cd dyncfs
 ```
 
-DynCFS 4.0.0 需要 pygrnwang 4.0.0 或更高版本。从源码安装时，请将两个仓库的提交号与计算结果一同保存。历史算例使用的版本见[验证记录](validation.md)。
+请将两个仓库的提交号与计算结果一同保存。历史算例使用的版本见[验证记录](validation.md)。
 
-在 Linux 和 macOS 上，QSEIS2027、QSSP2027、EDGRN2 和 EDCMP2 先在当前环境的 `bin` 目录查找程序，找不到时再查找包内的 `pygrnwang/exec` 目录。[EDSTAT2027](static.md) 使用包内的可执行文件。可用以下命令检查有限断层接口和静态求解器。
+在同一环境中检查三个原生求解器和有限断层合成接口。
 
-```bash
-python -c "from pygrnwang.finite_fault import synthesize_finite_fault; from pygrnwang.edstat2027 import run_edstat2027"
-python -c "from pathlib import Path; import pygrnwang; print(list((Path(pygrnwang.__file__).parent / 'exec').glob('edstat2027.*')))"
+```console
+pygrnwz --list
+python -c "from pygrnwz.finite_fault import synthesize_finite_fault"
 ```
 
-若导入失败或文件列表为空，请用含 EDSTAT2027 的源码重新编译安装 pygrnwang。
+若缺少求解器，请检查 `gfortran --version`，再从源码安装 pygrnwz。如需调用 GIF 辅助程序，可执行 `python -m pip install imageio`。本机并行计算使用 Python 多进程。
 
-## 安装已发布版本
+## 迁移已有格林函数库
 
-如果软件源已提供两个包的对应版本，可在激活的环境中运行以下命令。匹配本机的 pygrnwang wheel 可以省去编译。若 pip 选择源码包，需要先安装 `gfortran`。若软件源尚未同时提供两个包的 4.0.0 版，请按上节从对应版本的源码安装。
-
-```bash
-python -m pip install --upgrade "dyncfs>=4.0.0" "pygrnwang>=4.0.0"
-```
-
-如需调用 GIF 辅助程序，再执行 `python -m pip install imageio`。本机并行计算采用 Python 多进程，无需配置 MPI。
+静态计算使用 EDSTAT2027，动态计算使用 QSEIS2027 或 QSSP2027。若原库由旧后端生成，请保留原始数据，并在新目录中重新建库。静态计算请在 `[static]` 中设置 `backend = edstat2027`。旧五基元应力文件无法直接用于 FULL 库合成。若已有 2027 后端的库，复用前请核对元数据，并复算一个已知接收点。详见[静态计算](static.md)与[动态计算](dynamic.md)。
 
 ## 验证安装
 
@@ -63,11 +57,11 @@ python -m pip install --upgrade "dyncfs>=4.0.0" "pygrnwang>=4.0.0"
 
 ```bash
 python -m pip check
-python -c "import dyncfs, pygrnwang; print(dyncfs.__version__, pygrnwang.__version__)"
+python -c "import dyncfs, pygrnwz; print(dyncfs.__version__, pygrnwz.__version__)"
 python -m dyncfs.main --help
 ```
 
-两个版本号均应为 4.0.0 或更高。帮助信息中应能找到 `--create-static-lib` 和 `--compute-dynamic-cfs`。随后运行[快速入门](quickstart.md)，检查求解器能否完成建库和应力计算。
+两个版本号均应为 4.0.1 或更高。帮助信息中应能找到 `--create-static-lib` 和 `--compute-dynamic-cfs`。随后运行[快速入门](quickstart.md)，检查求解器能否完成建库和应力计算。
 
 Windows 每次打开新终端都要激活环境。非交互任务可将命令中的 `python` 替换为 `conda run -n cfs python`，以正确加载所需的数值库 DLL。
 

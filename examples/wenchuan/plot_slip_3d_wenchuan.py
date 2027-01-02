@@ -8,7 +8,7 @@ from matplotlib.ticker import FuncFormatter
 import matplotlib.patheffects as pe
 
 from dyncfs.utils import reshape_sub_faults
-from pygrnwang.geo import convert_sub_faults_geo2ned, d2km
+from pygrnwz.geo import convert_sub_faults_geo2ned, d2km
 
 plt.rcParams.update(
     {

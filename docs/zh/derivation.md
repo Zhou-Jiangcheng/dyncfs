@@ -15,7 +15,7 @@ $$
  w_{z_s,a}w_{z_r,b}w_{R,c}\,\mathbf K_{j,abc}(t).
 $$
 
-每一对权重之和为 1，因此八个权重之和也为 1。恰好落在网格节点时只用该节点。若有可用的 P 波前时窗，`_interpolated_stress` 会在加权前扣除各分量的窗内均值。波动方程与格林函数的推导见 [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwang/zh/qseis2027-derivation.html) 和 [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwang/zh/qssp2027-derivation.html)。
+每一对权重之和为 1，因此八个权重之和也为 1。恰好落在网格节点时只用该节点。若有可用的 P 波前时窗，`_interpolated_stress` 会在加权前扣除各分量的窗内均值。波动方程与格林函数的推导见 [QSEIS2027](https://zhou-jiangcheng.github.io/pygrnwz/zh/qseis2027-derivation.html) 和 [QSSP2027](https://zhou-jiangcheng.github.io/pygrnwz/zh/qssp2027-derivation.html)。
 
 将震源时间函数 $s_j$ 重采样到输出时间间隔 $\Delta t$，用起始零值保留破裂延迟。将矩率的离散积分归一到 $M_{0j}$，再逐分量卷积。可选校正前，地震引起的应力扰动为
 

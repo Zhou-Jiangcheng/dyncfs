@@ -56,9 +56,21 @@ print(static)
 print(np.max(np.abs(dyn), axis=1))
 ```
 
+### DynCFS 4.0.1 with pygrnwz 4.0.1
+
+The [quickstart](quickstart.md) uses EDSTAT2027 for a single patch and QSEIS2027 for its stress history. The dynamic files contain three traces of 256 samples. The peak time refers to the largest absolute ΔCFS on each trace.
+
+| Distance (km) | Static ΔCFS (Pa) | Peak absolute dynamic ΔCFS (Pa) | Peak time (s) |
+|---:|---:|---:|---:|
+| 30 | −32.65439 | 1,344.6627 | 11.5 |
+| 60 | −13.85412 | 808.3623 | 21.5 |
+| 90 | −4.58479 | 833.4467 | 30.5 |
+
+The historical static results below used EDGRN2/EDCMP2 and nearest-node lookup. EDSTAT2027 interpolates between samples. The 10 km distance spacing makes this difference visible at 30 km. Use the [1 km grid](guides/static.md) to check sensitivity to sampling.
+
 ### DynCFS 4.0.0 results
 
-On Windows 11 with Python 3.12.13, NumPy 2.5.3 and pygrnwang 4.0.0,
+On Windows 11 with Python 3.12.13, NumPy 2.5.3 and version 4.0.0 of the original Green’s function package,
 the largest absolute difference in static ΔCFS from the 3.1.1 reference
 below was 1.42 × 10⁻¹⁴ Pa. The QSEIS2027 histories differed from the
 QSEIS2025 reference by 0.01075% in relative L2, with identical peak
@@ -74,7 +86,7 @@ by the norm of the reference over all receivers and samples.
 ### DynCFS 3.1.1 reference
 
 The reference calculation used Windows 11, Python 3.12.12, NumPy 1.26.4,
-DynCFS 3.1.1 and pygrnwang 3.1.1 (revision `bdf4d2a`), with freshly built
+DynCFS 3.1.1 and the original Green’s function package at 3.1.1 (revision `bdf4d2a`), with freshly built
 EDGRN2/EDCMP2 and QSEIS2025 libraries.
 
 | Distance (km) | Static normal (Pa) | Static shear (Pa) | Static ΔCFS (Pa) | Dynamic absolute peak (Pa) |
@@ -112,7 +124,7 @@ adaptive summation. Check convergence for each model and frequency band
 with the installed solver.
 
 The test compared DynCFS 3.1.1 (`6e79fd3`) with DynCFS 4.0.0
-using the same pygrnwang 4.0.0 installation.
+using the same 4.0.0 installation of the original Green’s function package.
 It combined two source mechanisms and evaluated six geometries at
 receiver depths of 3, 5 and 7 km, with friction 0.4 and Skempton coefficient
 0.25. The QSSP runs used the full Wenchuan input model, a 252 s spectral
@@ -136,7 +148,7 @@ frequencies.
 
 ## Check the two earthquake examples
 
-| Calculation | Grid and samples | 4.0.0 result with the supplied inputs |
+| Calculation | Grid and samples | Historical 4.0.0 result |
 |---|---|---|
 | [Wenchuan](cases/wenchuan.md) plane 5 | 102 × 1,024 at 0.5 s | At 22 s, 25 of 51 cells in the lower half exceed +1 MPa |
 | [Ludian](cases/ludian.md) at 5 km | 1,681 × 1,024 at 0.125 s | Peak-to-peak ΔCFS including zero reaches 0.1 MPa at 309 grid points |
@@ -184,7 +196,7 @@ library and synthesis stages but either lacks static results, append
 `--dynamic-only` to the comparison command.
 
 For [Wenchuan](cases/wenchuan.md) and [Ludian](cases/ludian.md), two
-4.0.0 calculations on the same workstation used the supplied INI files
+4.0.0 calculations on the same workstation used the INI files from that release
 and independently built static and joint-depth QSEIS2027 libraries.
 All 1,825,792 dynamic ΔCFS samples and all six stress components matched
 exactly. The maximum absolute difference in static ΔCFS was also 0 Pa,
@@ -203,9 +215,9 @@ NumPy 2.3.5. Each run had 20 workers on a separate set of physical cores
 split evenly between the two sockets. The runs overlapped in time and shared
 memory bandwidth and storage.
 
-- **3.1.1** paired DynCFS and pygrnwang 3.1.1 with QSEIS2025.
+- **3.1.1** paired DynCFS and the original Green’s function package at 3.1.1 with QSEIS2025.
 - **4.0.0, separate** used both packages at 4.0.0 and QSEIS2027 with
-  `receiver_depth_mode="single"` in the pygrnwang preparation call.
+  `receiver_depth_mode="single"` when preparing the Green’s functions.
 - **4.0.0, joint** used the default QSEIS2027 depth grouping. All three runs
   built fresh libraries. The two 4.0.0 runs differ only in depth grouping.
   The static calculation uses EDGRN2/EDCMP2 and runs once per version.
@@ -304,10 +316,10 @@ separate baseline window for each interpolation node.
 
 | Comparison | Wenchuan | Ludian |
 |---|---:|---:|
-| Maximum absolute ΔCFS difference between DynCFS 3.0.2 and synthesis with per-node baseline correction, with pygrnwang 3.0.2 | 13,926.66 Pa | 1,786.05 Pa |
+| Maximum absolute ΔCFS difference between DynCFS 3.0.2 and synthesis with per-node baseline correction, with the original Green’s function package at 3.0.2 | 13,926.66 Pa | 1,786.05 Pa |
 | Relative L2 difference for that change | 0.0391% | 0.0283% |
-| Maximum absolute ΔCFS difference from updating pygrnwang 3.0.2 to revision `bdf4d2a`, with DynCFS 3.1.1 | 1.199 Pa | 0.723 Pa |
-| Largest change in a single NED stress component for the pygrnwang update | 2.218 Pa | 3.020 Pa |
+| Maximum absolute ΔCFS difference from updating the Green’s function package from 3.0.2 to revision `bdf4d2a`, with DynCFS 3.1.1 | 1.199 Pa | 0.723 Pa |
+| Largest change in a single NED stress component after the Green’s function package update | 2.218 Pa | 3.020 Pa |
 
 Relative L2 divides the norm of the differences across the whole grid
 and time series by the older result's norm. A small overall value can
